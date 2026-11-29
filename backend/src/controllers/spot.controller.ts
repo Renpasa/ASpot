@@ -115,6 +115,11 @@ export const createSpot = async (req: AuthRequest, res: Response) => {
         best_time,
         composition_tips,
       },
+      include: {
+        user: {
+          select: { username: true }
+        }
+      }
     });
 
     res.status(201).json(spot);
