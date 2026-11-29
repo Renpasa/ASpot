@@ -334,6 +334,48 @@ describe('Spot Controller', () => {
       expect(response.body.photo_url).toBe('http://example.com/1.jpg');
       expect(prismaMock.photoSpot.create).toHaveBeenCalledTimes(1);
     });
+
+    it('should return 201 with public author username and no sensitive fields on create', async () => {
+      const token = jwt.sign({ id: 1, username: 'testuser' }, process.env.JWT_SECRET as string);
+
+      const baseRow = {
+        id: 1,
+        user_id: 1,
+        place_id: 'place1',
+        lat: 10,
+        lng: 20,
+        title: 'New Spot',
+        photo_url: 'http://example.com/1.jpg',
+        best_time: null,
+        composition_tips: null,
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+
+      (prismaMock.photoSpot.create as any).mockImplementation((args: any) => {
+        const includesUserUsername = Boolean(args?.include?.user?.select?.username);
+        if (includesUserUsername) {
+          return Promise.resolve({ ...baseRow, user: { username: 'testuser' } } as any);
+        }
+        return Promise.resolve({ ...baseRow } as any);
+      });
+
+      const response = await request(app)
+        .post('/api/spots')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          place_id: 'place1',
+          lat: 10,
+          lng: 20,
+          title: 'New Spot',
+          photo_url: 'http://example.com/1.jpg',
+        });
+
+      expect(response.status).toBe(201);
+      expect(response.body.user).toEqual({ username: 'testuser' });
+      expect(response.body.user).not.toHaveProperty('email');
+      expect(response.body.user).not.toHaveProperty('password');
+    });
   });
 
   describe('PUT /api/spots/:id', () => {
