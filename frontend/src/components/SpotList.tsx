@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PhotoSpot } from '../types';
+import { copyTextToClipboard } from '../utils/clipboard';
 
 interface Props {
   spots: PhotoSpot[];
@@ -10,16 +11,24 @@ interface Props {
 }
 
 export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpotId, onHoverSpot }: Props) {
-  const cardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const [copyStatus, setCopyStatus] = useState<{ id: number; ok: boolean } | null>(null);
+  const copyTimeoutRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (selectedSpot && cardRefs.current[selectedSpot.id]) {
-      cardRefs.current[selectedSpot.id]?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-      });
-    }
-  }, [selectedSpot]);
+    return () => clearTimeout(copyTimeoutRef.current);
+  }, []);
+
+  const handleCopyLink = async (e: React.MouseEvent, spot: PhotoSpot) => {
+    e.stopPropagation();
+    // Selection pushes ?spot=<id> onto the URL synchronously, so reading
+    // window.location.href right after gives the shareable deep link.
+    onSelectSpot(spot);
+    const ok = await copyTextToClipboard(window.location.href);
+    setCopyStatus({ id: spot.id, ok });
+    clearTimeout(copyTimeoutRef.current);
+    copyTimeoutRef.current = window.setTimeout(() => setCopyStatus(null), 2000);
+  };
+
   if (spots.length === 0) {
     return <div className="p-8 text-center text-gray-500">No photo spots available yet.</div>;
   }
@@ -27,7 +36,9 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
   return (
     <div className="p-4">
       <h2 className="text-2xl font-bold mb-4 text-gray-800 break-inside-avoid">Photo Spots</h2>
-      <div className="columns-1 sm:columns-2 xl:columns-3 gap-4">
+      {/* Column width, not viewport breakpoints: the sidebar is ~1/3 of the
+          viewport, so xl:columns-3 produced ~138px cards at 1440x900. */}
+      <div className="columns-[190px] gap-4">
       {spots.map(spot => {
         const isSelected = selectedSpot?.id === spot.id;
         const isHovered = hoveredSpotId === spot.id;
@@ -36,9 +47,9 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
         return (
           <div
             key={spot.id}
-            ref={el => { cardRefs.current[spot.id] = el; }}
             onClick={() => onSelectSpot(spot)}
             onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 onSelectSpot(spot);
@@ -88,6 +99,28 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
                   <p className="text-sm text-gray-600 mt-1">{spot.composition_tips}</p>
                 </div>
               )}
+
+              <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                <a
+                  href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  data-testid={`coords-spot-${spot.id}`}
+                  className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                  title="Open in Google Maps"
+                >
+                  {spot.lat.toFixed(4)}, {spot.lng.toFixed(4)}
+                </a>
+                <button
+                  type="button"
+                  data-testid={`share-spot-${spot.id}`}
+                  onClick={(e) => handleCopyLink(e, spot)}
+                  className="text-sm px-2 py-1 rounded border border-blue-500 text-blue-600 hover:bg-blue-50 transition-colors whitespace-nowrap"
+                >
+                  {copyStatus?.id === spot.id ? (copyStatus.ok ? 'Link copied!' : 'Copy failed') : 'Copy link'}
+                </button>
+              </div>
             </div>
           </div>
         );
