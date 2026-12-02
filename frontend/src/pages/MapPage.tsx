@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { APIProvider, Map, AdvancedMarker, Pin, useMap } from '@vis.gl/react-google-maps';
 import type { MapMouseEvent } from '@vis.gl/react-google-maps';
-import SpotList, { copyTextToClipboard } from '../components/SpotList';
+import SpotList from '../components/SpotList';
+import { copyTextToClipboard } from '../utils/clipboard';
 import Header from '../components/Header';
 import AuthModal from '../components/AuthModal';
 import CreateSpotForm from '../components/CreateSpotForm';
