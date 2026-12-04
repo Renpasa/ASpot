@@ -17,6 +17,7 @@ interface Props {
 export default function SpotDetailPanel({ spot, onClear }: Props) {
   const fallbackUrl = `https://picsum.photos/seed/${spot.id}/1200/800`;
   const [imageSrc, setImageSrc] = useState(spot.photo_url || fallbackUrl);
+  const [imageFailed, setImageFailed] = useState(false);
   // One fallback attempt only: retrying a failing fallback would loop forever.
   const fallbackAttempted = useRef(false);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -32,23 +33,23 @@ export default function SpotDetailPanel({ spot, onClear }: Props) {
       ref={panelRef}
       data-testid="spot-detail-panel"
       aria-label={`Selected spot: ${spot.title}`}
-      className="border-b border-gray-200 bg-white"
+      className="journal-detail"
     >
       <div className="flex items-start justify-between gap-3 px-4 pt-4">
-        <h3 data-testid="spot-detail-title" className="text-lg font-semibold text-gray-900">
+        <h3 data-testid="spot-detail-title" className="journal-detail-title">
           {spot.title}
         </h3>
         <button
           type="button"
           onClick={onClear}
           data-testid="spot-detail-close"
-          className="shrink-0 rounded border border-gray-300 px-2 py-1 text-sm text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+          className="journal-close shrink-0"
         >
           Close
         </button>
       </div>
 
-      <img
+      {imageFailed ? <div className="journal-detail-fallback" role="img" aria-label={`Photo unavailable for ${spot.title}`}>Photo unavailable</div> : <img
         src={imageSrc}
         alt={spot.title}
         className="mt-3 max-h-56 w-full object-cover"
@@ -56,11 +57,13 @@ export default function SpotDetailPanel({ spot, onClear }: Props) {
           if (!fallbackAttempted.current && imageSrc !== fallbackUrl) {
             fallbackAttempted.current = true;
             setImageSrc(fallbackUrl);
+          } else {
+            setImageFailed(true);
           }
         }}
-      />
+      />}
 
-      <div className="space-y-2 px-4 py-4 text-sm text-gray-600">
+      <div className="journal-detail-copy">
         {spot.user?.username && (
           <p>
             <span className="font-medium text-gray-700">By:</span> {spot.user.username}

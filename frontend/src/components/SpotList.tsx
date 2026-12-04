@@ -11,6 +11,7 @@ interface Props {
 }
 
 export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpotId, onHoverSpot }: Props) {
+  const [failedImages, setFailedImages] = useState<Set<number>>(() => new Set());
   const [copyStatus, setCopyStatus] = useState<{ id: number; ok: boolean } | null>(null);
   const copyTimeoutRef = useRef<number | undefined>(undefined);
 
@@ -30,16 +31,17 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
   };
 
   if (spots.length === 0) {
-    return <div className="p-8 text-center text-gray-500">No photo spots available yet.</div>;
+    return <div className="journal-state"><span className="journal-kicker">A QUIET PAGE</span><p>No photo spots available yet.</p></div>;
   }
 
   return (
-    <div className="p-4">
-      <h2 className="text-2xl font-bold mb-4 text-gray-800 break-inside-avoid">Photo Spots</h2>
-      {/* Column width, not viewport breakpoints: the sidebar is ~1/3 of the
-          viewport, so xl:columns-3 produced ~138px cards at 1440x900. */}
-      <div className="columns-[190px] gap-4">
-      {spots.map(spot => {
+    <section className="journal-feed">
+      <div className="journal-feed-heading">
+        <div><span className="journal-kicker">FIELD NOTES · COMMUNITY COLLECTION</span><h2>Photo Spots</h2></div>
+        <span className="journal-count">{spots.length} {spots.length === 1 ? 'entry' : 'entries'}</span>
+      </div>
+      <div className="journal-grid">
+      {spots.map((spot, index) => {
         const isSelected = selectedSpot?.id === spot.id;
         const isHovered = hoveredSpotId === spot.id;
         const imageUrl = spot.photo_url || `https://picsum.photos/seed/${spot.id}/600/400`;
@@ -60,54 +62,51 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
             onFocus={() => onHoverSpot(spot.id)}
             onBlur={() => onHoverSpot(null)}
             tabIndex={0}
-            className={`bg-white rounded-lg shadow-md overflow-hidden cursor-pointer transition-all duration-200 border-2 break-inside-avoid inline-block w-full mb-4 ${
-              isSelected
-                ? 'border-blue-500 ring-2 ring-blue-200 transform scale-[1.02]'
-                : isHovered
-                  ? 'border-blue-300 shadow-lg scale-[1.01]'
-                  : 'border-transparent hover:border-gray-300 hover:shadow-lg'
-            }`}
+            aria-label={`Entry ${String(index + 1).padStart(2, '0')}: ${spot.title}`}
+            aria-pressed={isSelected}
+            className={`journal-card ${isSelected ? 'journal-card-selected' : ''} ${isHovered ? 'journal-card-hovered' : ''}`}
           >
-            <img
+            {failedImages.has(spot.id) ? <div className="journal-image-fallback" role="img" aria-label={`Photo unavailable for ${spot.title}`}>Photo unavailable</div> : <img
               src={imageUrl}
               alt={spot.title}
               className="w-full object-cover max-h-60"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = `https://picsum.photos/seed/${spot.id}/600/400`;
+              onError={() => {
+                setFailedImages((previous) => new Set(previous).add(spot.id));
               }}
-            />
-            <div className="p-4">
-              <h3 className="text-xl font-semibold text-gray-800">{spot.title}</h3>
+            />}
+            <div className="journal-card-copy">
+              <span className="journal-entry-number">ENTRY {String(index + 1).padStart(2, '0')}</span>
+              <h3>{spot.title}</h3>
 
               <div className="mt-2 space-y-1">
                 {spot.user?.username && (
-                  <p className="text-sm text-gray-500">
-                    <span className="font-medium text-gray-700">By:</span> {spot.user.username}
+                  <p className="journal-meta">
+                    <span>By:</span> {spot.user.username}
                   </p>
                 )}
 
                 {spot.best_time && (
-                  <p className="text-sm text-gray-500">
-                    <span className="font-medium text-gray-700">Best time:</span> {spot.best_time}
+                  <p className="journal-meta">
+                    <span>Best light:</span> {spot.best_time}
                   </p>
                 )}
               </div>
 
               {spot.composition_tips && (
-                <div className="mt-3">
-                  <h4 className="text-sm font-semibold text-gray-700">Composition Tips:</h4>
-                  <p className="text-sm text-gray-600 mt-1">{spot.composition_tips}</p>
+                <div className="journal-note">
+                  <h4>Field note</h4>
+                  <p>{spot.composition_tips}</p>
                 </div>
               )}
 
-              <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="journal-card-footer">
                 <a
                   href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
                   data-testid={`coords-spot-${spot.id}`}
-                  className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                  className="journal-coordinates"
                   title="Open in Google Maps"
                 >
                   {spot.lat.toFixed(4)}, {spot.lng.toFixed(4)}
@@ -116,7 +115,7 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
                   type="button"
                   data-testid={`share-spot-${spot.id}`}
                   onClick={(e) => handleCopyLink(e, spot)}
-                  className="text-sm px-2 py-1 rounded border border-blue-500 text-blue-600 hover:bg-blue-50 transition-colors whitespace-nowrap"
+                  className="journal-share"
                 >
                   {copyStatus?.id === spot.id ? (copyStatus.ok ? 'Link copied!' : 'Copy failed') : 'Copy link'}
                 </button>
@@ -126,6 +125,6 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
         );
       })}
       </div>
-    </div>
+    </section>
   );
 }
