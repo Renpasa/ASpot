@@ -1,13 +1,12 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { APIProvider, Map, AdvancedMarker, Pin, useMap } from '@vis.gl/react-google-maps';
 import type { MapMouseEvent } from '@vis.gl/react-google-maps';
 import SpotList from '../components/SpotList';
 import SpotDetailPanel from '../components/SpotDetailPanel';
+import SpotMap from '../components/SpotMap';
 import { copyTextToClipboard } from '../utils/clipboard';
 import Header from '../components/Header';
 import AuthModal from '../components/AuthModal';
 import CreateSpotForm from '../components/CreateSpotForm';
-import MarkersWithClustering from '../components/MarkersWithClustering';
 import type { PhotoSpot, CreateSpotPayload } from '../types';
 import { fetchSpots, createSpot } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -30,25 +29,19 @@ const writeSpotParam = (id: number | null, mode: 'push' | 'replace') => {
   else window.history.replaceState(null, '', url.href);
 };
 
-const MapInteractivity = ({ selectedSpot }: { selectedSpot: PhotoSpot | null }) => {
-  const map = useMap();
-  useEffect(() => {
-    if (map && selectedSpot) { map.panTo({ lat: selectedSpot.lat, lng: selectedSpot.lng }); map.setZoom(15); }
-  }, [map, selectedSpot]);
-  return null;
-};
-
 export default function MapPage() {
   const [spots, setSpots] = useState<PhotoSpot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedSpot, setSelectedSpot] = useState<PhotoSpot | null>(null);
   const [hoveredSpotId, setHoveredSpotId] = useState<number | null>(null);
+  const [isDetailMapOpen, setIsDetailMapOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isCreatingMode, setIsCreatingMode] = useState(false);
   const [newSpotLocation, setNewSpotLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [pendingAction, setPendingAction] = useState<'create' | null>(null);
   const { user } = useAuth();
+  const detailTriggerRef = useRef<HTMLElement | null>(null);
 
   const selectSpot = useCallback((spot: PhotoSpot | null) => {
     setSelectedSpot(spot);
@@ -56,6 +49,29 @@ export default function MapPage() {
     if (!spot) { if (current.present) writeSpotParam(null, 'replace'); return; }
     writeSpotParam(spot.id, current.id === spot.id ? 'replace' : 'push');
   }, []);
+
+  const selectSpotFromCard = useCallback((spot: PhotoSpot, trigger?: HTMLElement | null) => {
+    detailTriggerRef.current = trigger ?? null;
+    selectSpot(spot);
+  }, [selectSpot]);
+
+  const selectSpotFromMap = useCallback((spot: PhotoSpot) => {
+    detailTriggerRef.current = null;
+    selectSpot(spot);
+  }, [selectSpot]);
+
+  const closeDetail = useCallback(() => {
+    const closingId = selectedSpot?.id ?? null;
+    const trigger = detailTriggerRef.current;
+    detailTriggerRef.current = null;
+    selectSpot(null);
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected) { trigger.focus(); return; }
+      if (closingId !== null) {
+        document.querySelector<HTMLElement>(`[data-spot-card="${closingId}"]`)?.focus();
+      }
+    });
+  }, [selectedSpot, selectSpot]);
 
   useEffect(() => {
     if (user && pendingAction === 'create') { setIsCreatingMode(true); selectSpot(null); setNewSpotLocation(null); setPendingAction(null); }
@@ -89,6 +105,7 @@ export default function MapPage() {
   }, [loading, error, spots]);
   useEffect(() => {
     const handlePopState = () => {
+      detailTriggerRef.current = null;
       const { present, id } = readSpotParam();
       if (!present) { setSelectedSpot(null); return; }
       if (id === null) { setSelectedSpot(null); writeSpotParam(null, 'replace'); return; }
@@ -130,37 +147,70 @@ export default function MapPage() {
     if (isCreatingMode) setNewSpotLocation({ lat: spot.lat, lng: spot.lng }); else selectSpot(spot);
   }, [isCreatingMode, selectSpot]);
 
+  const isDetailOpen = selectedSpot !== null && !isCreatingMode;
+  useEffect(() => {
+    if (!isDetailOpen) return;
+    const bodyOverflow = document.body.style.overflow;
+    const htmlOverflow = document.documentElement.style.overflow;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = bodyOverflow;
+      document.documentElement.style.overflow = htmlOverflow;
+      window.scrollTo(scrollX, scrollY);
+    };
+  }, [isDetailOpen]);
+
+  useEffect(() => {
+    if (!selectedSpot) setIsDetailMapOpen(false);
+  }, [selectedSpot]);
+
   return (
     <div className="journal-app">
       <style>{`@keyframes map-bounce{0%{transform:translateY(0)}100%{transform:translateY(-10px)}}`}</style>
       {showSuccessToast && <div className="journal-success-toast" role="status"><span>Spot successfully created!</span>{createdSpot && <button type="button" data-testid="share-created-spot" onClick={handleCopyCreatedSpotLink} className="journal-share">{createdCopyState === 'copied' ? 'Link copied!' : createdCopyState === 'failed' ? 'Copy failed' : 'Copy link'}</button>}</div>}
       <Header onLoginClick={() => setIsAuthModalOpen(true)} onAddSpotClick={toggleCreatingMode} isCreatingMode={isCreatingMode} />
-      <main className="journal-layout">
+      <main className={`journal-layout${isCreatingMode ? ' journal-layout-with-map' : ''}`}>
         <section className="journal-sidebar" aria-label="Field journal entries">
           {isCreatingMode && user ? <CreateSpotForm initialLat={newSpotLocation?.lat} initialLng={newSpotLocation?.lng} onSubmit={handleCreateSpotSubmit} onCancel={toggleCreatingMode} /> : <>
             {loading && <div className="journal-state" role="status"><span className="journal-kicker">FIELD NOTES</span><p>Turning the pages…</p></div>}
             {error && <div className="journal-state journal-error" role="alert"><span className="journal-kicker">CONNECTION INTERRUPTED</span><p>{error}</p><button type="button" className="journal-button journal-button-primary" onClick={loadSpots}>Try again</button></div>}
-            {!loading && !error && <>
-              {selectedSpot && <SpotDetailPanel key={selectedSpot.id} spot={selectedSpot} onClear={() => selectSpot(null)} />}
-              <SpotList spots={spots} selectedSpot={selectedSpot} onSelectSpot={selectSpot} hoveredSpotId={hoveredSpotId} onHoverSpot={setHoveredSpotId} />
-            </>}
+            {!loading && !error && <SpotList spots={spots} selectedSpot={selectedSpot} onSelectSpot={selectSpotFromCard} hoveredSpotId={hoveredSpotId} onHoverSpot={setHoveredSpotId} />}
           </>}
         </section>
-        <aside className="journal-map-frame" aria-label="Postcard map and locations">
-          <span className="journal-map-stamp" aria-hidden="true">FIELD<br />MAP</span>
-          <p className="journal-map-unavailable">The map service may be unavailable; journal entries remain accessible.</p>
-          <div className="journal-map-canvas">
-            {isCreatingMode && <div className="journal-map-prompt">{newSpotLocation ? 'Location selected. Complete the form to create your spot.' : 'Click on the map to select a spot location'}</div>}
-            <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}>
-              <Map defaultCenter={{ lat:25.0330,lng:121.5654 }} defaultZoom={12} gestureHandling="greedy" disableDefaultUI mapId="DEMO_MAP_ID" onClick={handleMapClick} style={{cursor:isCreatingMode?'crosshair':'default'}}>
-                <MapInteractivity selectedSpot={selectedSpot} />
-                <MarkersWithClustering spots={spots} selectedSpotId={selectedSpot?.id||null} hoveredSpotId={hoveredSpotId} onSelectSpot={handleMarkerClick} />
-                {isCreatingMode && newSpotLocation && <AdvancedMarker position={{lat:newSpotLocation.lat,lng:newSpotLocation.lng}} title="New Spot Location"><Pin background="#ef4444" borderColor="#b91c1c" glyphColor="#ffffff" /></AdvancedMarker>}
-              </Map>
-            </APIProvider>
-          </div>
-        </aside>
+        {isCreatingMode && (
+          <aside className="journal-map-frame" aria-label="Postcard map and locations">
+            <span className="journal-map-stamp" aria-hidden="true">FIELD<br />MAP</span>
+            <p className="journal-map-unavailable">The map service may be unavailable; journal entries remain accessible.</p>
+            <div className="journal-map-canvas">
+              <div className="journal-map-prompt">{newSpotLocation ? 'Location selected. Complete the form to create your spot.' : 'Click on the map to select a spot location'}</div>
+              <SpotMap
+                spots={spots}
+                selectedSpot={selectedSpot}
+                hoveredSpotId={hoveredSpotId}
+                onSelectSpot={handleMarkerClick}
+                isCreatingMode={isCreatingMode}
+                newSpotLocation={newSpotLocation}
+                onMapClick={handleMapClick}
+              />
+            </div>
+          </aside>
+        )}
       </main>
+      {selectedSpot && !isCreatingMode && (
+        <SpotDetailPanel
+          key={selectedSpot.id}
+          spot={selectedSpot}
+          spots={spots}
+          isMapOpen={isDetailMapOpen}
+          onToggleMap={() => setIsDetailMapOpen((open) => !open)}
+          onClear={closeDetail}
+          hoveredSpotId={hoveredSpotId}
+          onSelectSpot={selectSpotFromMap}
+        />
+      )}
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
     </div>
   );

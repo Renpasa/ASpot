@@ -1,58 +1,96 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PhotoSpot } from '../types';
+import { copyTextToClipboard } from '../utils/clipboard';
+import SpotMap from './SpotMap';
 
 interface Props {
   spot: PhotoSpot;
+  spots: PhotoSpot[];
+  isMapOpen: boolean;
+  onToggleMap: () => void;
   onClear: () => void;
+  hoveredSpotId: number | null;
+  onSelectSpot: (spot: PhotoSpot) => void;
 }
 
 /**
- * Dedicated view for the currently selected spot.
- *
- * Before this panel existed, selecting a spot only highlighted a ~140px card in
- * the sidebar, so composition tips and coordinates were crammed into a narrow
- * column and locations were hard to inspect. The panel keeps the full-size
- * photo, notes, and coordinates in one readable block above the list.
+ * Full-photo detail view for the currently selected spot. The photo is shown
+ * complete before any metadata; the map only mounts when the reader asks for it.
  */
-export default function SpotDetailPanel({ spot, onClear }: Props) {
+export default function SpotDetailPanel({
+  spot,
+  spots,
+  isMapOpen,
+  onToggleMap,
+  onClear,
+  hoveredSpotId,
+  onSelectSpot,
+}: Props) {
   const fallbackUrl = `https://picsum.photos/seed/${spot.id}/1200/800`;
   const [imageSrc, setImageSrc] = useState(spot.photo_url || fallbackUrl);
   const [imageFailed, setImageFailed] = useState(false);
   // One fallback attempt only: retrying a failing fallback would loop forever.
   const fallbackAttempted = useRef(false);
-  const panelRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const mapRef = useRef<HTMLDivElement | null>(null);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyTimeoutRef = useRef<number | undefined>(undefined);
 
-  // Selection must reveal the panel: the list's own scroll-into-view used to
-  // win the race and leave the panel offscreen.
+  const entryIndex = spots.findIndex((item) => item.id === spot.id);
+
   useEffect(() => {
-    panelRef.current?.scrollIntoView({ block: 'start' });
-  }, [spot.id]);
+    closeRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (isMapOpen) mapRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [isMapOpen]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClear();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClear]);
+
+  useEffect(() => {
+    return () => clearTimeout(copyTimeoutRef.current);
+  }, []);
+
+  // Selection synchronously puts ?spot=<id> in the URL, so the current href is
+  // the shareable deep link for this entry.
+  const handleCopyLink = async () => {
+    const ok = await copyTextToClipboard(window.location.href);
+    setCopyState(ok ? 'copied' : 'failed');
+    clearTimeout(copyTimeoutRef.current);
+    copyTimeoutRef.current = window.setTimeout(() => setCopyState('idle'), 2000);
+  };
 
   return (
     <section
-      ref={panelRef}
       data-testid="spot-detail-panel"
+      role="dialog"
       aria-label={`Selected spot: ${spot.title}`}
       className="journal-detail"
     >
-      <div className="flex items-start justify-between gap-3 px-4 pt-4">
-        <h3 data-testid="spot-detail-title" className="journal-detail-title">
-          {spot.title}
-        </h3>
-        <button
-          type="button"
-          onClick={onClear}
-          data-testid="spot-detail-close"
-          className="journal-close shrink-0"
-        >
-          Close
-        </button>
-      </div>
+      <button
+        ref={closeRef}
+        type="button"
+        onClick={onClear}
+        data-testid="spot-detail-close"
+        className="journal-close journal-detail-close"
+      >
+        Close
+      </button>
 
       {imageFailed ? <div className="journal-detail-fallback" role="img" aria-label={`Photo unavailable for ${spot.title}`}>Photo unavailable</div> : <img
         src={imageSrc}
         alt={spot.title}
-        className="mt-3 max-h-56 w-full object-cover"
+        className="journal-detail-photo"
         onError={() => {
           if (!fallbackAttempted.current && imageSrc !== fallbackUrl) {
             fallbackAttempted.current = true;
@@ -64,27 +102,83 @@ export default function SpotDetailPanel({ spot, onClear }: Props) {
       />}
 
       <div className="journal-detail-copy">
+        <span className="journal-kicker">
+          {entryIndex >= 0 ? `ENTRY ${String(entryIndex + 1).padStart(2, '0')}` : 'FIELD NOTE'}
+        </span>
+        <h3 data-testid="spot-detail-title" className="journal-detail-title">
+          {spot.title}
+        </h3>
+
         {spot.user?.username && (
-          <p>
-            <span className="font-medium text-gray-700">By:</span> {spot.user.username}
+          <p className="journal-detail-meta">
+            <span>By</span> {spot.user.username}
           </p>
         )}
         {spot.best_time && (
-          <p>
-            <span className="font-medium text-gray-700">Best time:</span> {spot.best_time}
+          <p className="journal-detail-meta">
+            <span>Best time</span> {spot.best_time}
           </p>
         )}
+
+        <div className="journal-detail-location">
+          <span className="journal-detail-meta"><span>Location</span></span>
+          <p data-testid="spot-detail-coordinates" className="journal-detail-coordinates">
+            <a
+              href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid={`coords-spot-${spot.id}`}
+              className="journal-coordinates"
+              title="Open in Google Maps"
+            >
+              {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
+            </a>
+          </p>
+        </div>
+
         {spot.composition_tips && (
-          <div>
-            <h4 className="text-sm font-semibold text-gray-700">Composition tips</h4>
-            <p data-testid="spot-detail-tips" className="mt-1 leading-relaxed text-gray-600">
-              {spot.composition_tips}
-            </p>
+          <div className="journal-detail-note">
+            <h4>Composition tips</h4>
+            <p data-testid="spot-detail-tips">{spot.composition_tips}</p>
           </div>
         )}
-        <p className="text-xs text-gray-500" data-testid="spot-detail-coordinates">
-          {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
-        </p>
+
+        <div className="journal-detail-actions">
+          <button
+            type="button"
+            data-testid="spot-detail-map"
+            aria-expanded={isMapOpen}
+            onClick={onToggleMap}
+            className="journal-button journal-button-secondary"
+          >
+            {isMapOpen ? 'Hide map' : 'View map'}
+          </button>
+          <button
+            type="button"
+            data-testid={`share-spot-${spot.id}`}
+            onClick={handleCopyLink}
+            className="journal-share"
+          >
+            {copyState === 'copied' ? 'Link copied!' : copyState === 'failed' ? 'Copy failed' : 'Copy link'}
+          </button>
+        </div>
+
+        {isMapOpen && (
+          <div ref={mapRef} className="journal-detail-map">
+            <span className="journal-map-stamp" aria-hidden="true">FIELD<br />MAP</span>
+            <p className="journal-map-unavailable">The map service may be unavailable; journal entries remain accessible.</p>
+            <div className="journal-map-canvas">
+              <SpotMap
+                spots={spots}
+                selectedSpot={spot}
+                hoveredSpotId={hoveredSpotId}
+                onSelectSpot={onSelectSpot}
+                initialCenter={{ lat: spot.lat, lng: spot.lng }}
+                initialZoom={15}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
