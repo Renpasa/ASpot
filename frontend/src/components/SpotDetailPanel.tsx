@@ -8,6 +8,7 @@ import {
   deleteComment,
   deleteSpot,
   fetchComments,
+  fetchSpot,
   likeSpot,
   readApiError,
   resolveMediaUrl,
@@ -264,6 +265,24 @@ export default function SpotDetailPanel({
 
   useEffect(() => {
     let cancelled = false;
+    fetchSpot(spot.id)
+      .then((fresh) => {
+        if (cancelled) return;
+        setCurrent(fresh);
+        setLikeCount(fresh.likeCount);
+        setLikedByMe(fresh.likedByMe);
+        setCommentCount(fresh.commentCount);
+      })
+      .catch(() => {
+        // The comments request below surfaces a deleted/missing photo honestly.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [spot.id, userKey]);
+
+  useEffect(() => {
+    let cancelled = false;
     setCommentsLoading(true);
     setCommentsError('');
     fetchComments(spot.id)
@@ -441,6 +460,8 @@ export default function SpotDetailPanel({
 
   const username = current.user?.username;
   const handle = handleOf(username);
+  const canManage = user !== null && user.id === current.user_id;
+  const displayLiked = user !== null && likedByMe;
   const displayTitle = current.title?.trim() || 'Untitled photo';
   const imageUnavailable = !current.photo_url || imageFailed;
   const location =
@@ -449,6 +470,13 @@ export default function SpotDetailPanel({
       : null;
   const hashtags = current.hashtags?.split(/\s+/).filter(Boolean) ?? [];
   const published = formatDate(current.created_at);
+
+  useEffect(() => {
+    if (!canManage) {
+      setEditing(false);
+      setConfirmDelete(false);
+    }
+  }, [canManage]);
 
   return (
     <dialog
@@ -547,7 +575,7 @@ export default function SpotDetailPanel({
             )}
           </div>
 
-          {editing ? (
+          {editing && canManage ? (
             <SpotEditor
               spot={current}
               onSave={handleSaveEdit}
@@ -624,13 +652,13 @@ export default function SpotDetailPanel({
                   type="button"
                   className="quiet-action quiet-social-button"
                   data-testid="social-like"
-                  aria-pressed={likedByMe}
-                  aria-label={likedByMe ? 'Unlike this photo' : 'Like this photo'}
+                  aria-pressed={displayLiked}
+                  aria-label={displayLiked ? 'Unlike this photo' : 'Like this photo'}
                   onClick={handleLike}
                   disabled={likePending}
                 >
                   <HeartIcon filled={likedByMe} />
-                  <span>{likedByMe ? 'Liked' : 'Like'}</span>
+                  <span>{displayLiked ? 'Liked' : 'Like'}</span>
                   <span className="quiet-social-count" data-testid="like-count">
                     {likeCount}
                   </span>
@@ -686,7 +714,7 @@ export default function SpotDetailPanel({
                         ? 'Copy failed'
                         : 'Share'}
                 </button>
-                {current.isOwner && (
+                {canManage && (
                   <>
                     <button
                       type="button"
