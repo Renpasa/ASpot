@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   buildAreaAnchors,
   createSeed,
+  haversineKm,
   orderInspiration,
   orderNearby,
   roundViewerCoords,
@@ -78,6 +79,14 @@ export default function MapPage() {
     if (mode === 'nearby' && anchor) return rankedNearby.map((entry) => entry.spot);
     return orderInspiration(spots, seed);
   }, [mode, anchor, rankedNearby, spots, seed]);
+  const selectedNearbyDistanceKm =
+    mode === 'nearby' &&
+    anchor &&
+    selectedSpot &&
+    typeof selectedSpot.lat === 'number' &&
+    typeof selectedSpot.lng === 'number'
+      ? haversineKm(anchor, { lat: selectedSpot.lat, lng: selectedSpot.lng })
+      : null;
 
   const selectSpot = useCallback((spot: PhotoSpot | null) => {
     selectedSpotRef.current = spot;
@@ -525,6 +534,7 @@ export default function MapPage() {
           onClear={closeDetail}
           hoveredSpotId={hoveredSpotId}
           onSelectSpot={selectSpotFromMap}
+          nearbyDistanceKm={selectedNearbyDistanceKm}
           onSpotUpdated={handleSpotUpdated}
           onSpotDeleted={handleSpotDeleted}
           onRequireAuth={() => setIsAuthModalOpen(true)}

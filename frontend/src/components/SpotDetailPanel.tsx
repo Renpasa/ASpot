@@ -15,6 +15,7 @@ import {
   updateSpot,
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { formatDistanceKm } from '../discovery/ordering';
 import SpotMap from './SpotMap';
 import SpotEditor from './SpotEditor';
 import AuthModal from './AuthModal';
@@ -27,6 +28,7 @@ interface Props {
   onToggleMap: () => void;
   onClear: () => void;
   hoveredSpotId: number | null;
+  nearbyDistanceKm: number | null;
   onSelectSpot: (spot: PhotoSpot) => void;
   onSpotUpdated: (spot: PhotoSpot) => void;
   onSpotDeleted: (spotId: number) => void;
@@ -192,6 +194,7 @@ export default function SpotDetailPanel({
   onToggleMap,
   onClear,
   hoveredSpotId,
+  nearbyDistanceKm,
   onSelectSpot,
   onSpotUpdated,
   onSpotDeleted,
@@ -589,6 +592,12 @@ export default function SpotDetailPanel({
                   <p className="quiet-detail-framing">
                     <span className="quiet-meta-label">Framing</span>
                     {framing}
+                  </p>
+                )}
+                {nearbyDistanceKm !== null && (
+                  <p className="quiet-detail-distance" data-testid="spot-detail-distance">
+                    <span className="quiet-meta-label">Distance</span>
+                    {formatDistanceKm(nearbyDistanceKm)} from the active Nearby area
                   </p>
                 )}
                 <p className="quiet-detail-location" data-testid="spot-detail-coordinates">
