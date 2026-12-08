@@ -6,6 +6,9 @@ import app from '../app';
 import prisma from '../db';
 import { MAX_IMAGE_BYTES } from '../utils/image.util';
 
+// The oversized-body negative case serializes a >10 MiB base64 payload.
+jest.setTimeout(30_000);
+
 /**
  * Real-PostgreSQL integration suite. It is skipped unless TEST_DATABASE_URL or
  * DATABASE_URL is present, so the default mocked unit suite still runs without
