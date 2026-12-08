@@ -163,7 +163,6 @@ const stripJpegMetadata = (bytes: Buffer): Buffer => {
           continue;
         }
         chunks.push(bytes.subarray(scanStart, position));
-        position = position;
         break;
       }
       if (position >= bytes.length) {

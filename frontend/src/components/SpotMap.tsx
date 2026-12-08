@@ -7,7 +7,10 @@ import type { PhotoSpot } from '../types';
 const MapInteractivity = ({ selectedSpot }: { selectedSpot: PhotoSpot | null }) => {
   const map = useMap();
   useEffect(() => {
-    if (map && selectedSpot) { map.panTo({ lat: selectedSpot.lat, lng: selectedSpot.lng }); map.setZoom(15); }
+    if (map && selectedSpot && typeof selectedSpot.lat === 'number' && typeof selectedSpot.lng === 'number') {
+      map.panTo({ lat: selectedSpot.lat, lng: selectedSpot.lng });
+      map.setZoom(15);
+    }
   }, [map, selectedSpot]);
   return null;
 };

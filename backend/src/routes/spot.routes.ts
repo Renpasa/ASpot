@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { RequestHandler, Response } from 'express';
 import {
   getSpots,
   getSpot,
@@ -14,22 +15,31 @@ import {
   unlikeSpot,
 } from '../controllers/social.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
+import type { AuthRequest } from '../middlewares/auth.middleware';
 import { optionalAuth } from '../middlewares/optional-auth.middleware';
 
 const router = Router();
 
+type Controller = (req: AuthRequest, res: Response) => unknown;
+
+// Express 5's RequestHandler narrows the request type. The controllers read
+// validated body/params fields themselves.
+const handle = (controller: Controller): RequestHandler => controller as unknown as RequestHandler;
+const requireAuth = authenticateToken as unknown as RequestHandler;
+const readOptionalAuth = optionalAuth as unknown as RequestHandler;
+
 // Public reads. optionalAuth only adds likedByMe/isMine for signed-in readers.
-router.get('/', optionalAuth as any, getSpots as any);
-router.get('/:id', optionalAuth as any, getSpot as any);
-router.get('/:id/comments', optionalAuth as any, listComments as any);
+router.get('/', readOptionalAuth, handle(getSpots));
+router.get('/:id', readOptionalAuth, handle(getSpot));
+router.get('/:id/comments', readOptionalAuth, handle(listComments));
 
 // Protected writes.
-router.post('/', authenticateToken as any, createSpot as any);
-router.put('/:id', authenticateToken as any, updateSpot as any);
-router.delete('/:id', authenticateToken as any, deleteSpot as any);
-router.post('/:id/like', authenticateToken as any, likeSpot as any);
-router.delete('/:id/like', authenticateToken as any, unlikeSpot as any);
-router.post('/:id/comments', authenticateToken as any, createComment as any);
-router.delete('/:id/comments/:commentId', authenticateToken as any, deleteComment as any);
+router.post('/', requireAuth, handle(createSpot));
+router.put('/:id', requireAuth, handle(updateSpot));
+router.delete('/:id', requireAuth, handle(deleteSpot));
+router.post('/:id/like', requireAuth, handle(likeSpot));
+router.delete('/:id/like', requireAuth, handle(unlikeSpot));
+router.post('/:id/comments', requireAuth, handle(createComment));
+router.delete('/:id/comments/:commentId', requireAuth, handle(deleteComment));
 
 export default router;

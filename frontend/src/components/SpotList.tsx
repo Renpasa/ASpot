@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { PhotoSpot } from '../types';
+import { resolveMediaUrl } from '../api/client';
 
 interface Props {
   spots: PhotoSpot[];
@@ -41,6 +42,7 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
           const isSelected = selectedSpot?.id === spot.id;
           const isHovered = hoveredSpotId === spot.id;
           const imageUnavailable = !spot.photo_url || failedImages.has(spot.id);
+          const title = spot.title?.trim() || 'Untitled photo';
 
           return (
             <article
@@ -53,7 +55,7 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
                 className="quiet-photo-button"
                 aria-haspopup="dialog"
                 aria-current={isSelected ? 'true' : undefined}
-                aria-label={`Open photo${username ? ` by ${handle}` : ''}: ${spot.title}`}
+                aria-label={`Open photo${username ? ` by ${handle}` : ''}: ${title}`}
                 onClick={(event) => onSelectSpot(spot, event.currentTarget)}
                 onMouseEnter={() => onHoverSpot(spot.id)}
                 onMouseLeave={() => onHoverSpot(null)}
@@ -70,8 +72,8 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
                   </div>
                 ) : (
                   <img
-                    src={spot.photo_url}
-                    alt={`${spot.title}${username ? ` — photo by ${handle}` : ''}`}
+                    src={resolveMediaUrl(spot.photo_url)}
+                    alt={`${title}${username ? ` — photo by ${handle}` : ''}`}
                     className="quiet-photo"
                     loading={index === 0 ? 'eager' : 'lazy'}
                     fetchPriority={index === 0 ? 'high' : undefined}

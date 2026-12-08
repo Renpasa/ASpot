@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import prisma from '../db';
-import { isSafeMediaKey, readMediaFile } from '../utils/media.util';
-import { mediaTypeForKey } from '../utils/media.util';
+import { isSafeMediaKey, mediaTypeForKey, readMediaFile } from '../utils/media.util';
 
 const router = Router();
 
