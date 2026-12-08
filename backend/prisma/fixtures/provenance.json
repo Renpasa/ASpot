@@ -1,0 +1,129 @@
+{
+  "kind": "synthetic-generated",
+  "rights": "Generated locally for the ASpot fixture; no real-world location, photographer or photograph claim; demo redistribution only.",
+  "count": 12,
+  "generated_by": "backend/prisma/seed.ts from backend/prisma/fixtures/seed-media/*.png",
+  "original_author": "Shared MA fixture generator (synthetic SVG source)",
+  "images": [
+    {
+      "key": "seed-01.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-02.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-03.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-04.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-05.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-06.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-07.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-08.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-09.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-10.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-11.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    },
+    {
+      "key": "seed-12.png",
+      "source": "local synthetic SVG converted to PNG for this fixture",
+      "author": "Shared MA fixture generator",
+      "license": "demo/CC0-equivalent generated",
+      "permission": "Generated for this repository; no third-party rights involved.",
+      "attribution": "ASpot synthetic fixture",
+      "location_accuracy": "Synthetic, illustrative coordinates (open ocean); not a real place.",
+      "synthetic": true
+    }
+  ]
+}
