@@ -1,1 +1,13 @@
 /* No additional CSS rules */
+
+/* C1 final correction: the feed is only complete photographs. Navigation is
+   outside the photo; byline/caption/actions live in the detail dialog. */
+.quiet-feed{padding:0 0 48px}
+.quiet-feed-stream{gap:10px}
+.quiet-post{background:var(--quiet-fill)}
+.quiet-photo-button{background:transparent}
+.quiet-photo{background:var(--quiet-fill)}
+.quiet-detail-social{display:flex;flex-wrap:wrap;gap:10px;padding-top:4px}
+.quiet-detail-social .quiet-action[disabled]{cursor:default;opacity:.62}
+.quiet-c2-label{display:inline-block;padding:1px 5px;border:1px solid var(--quiet-line);border-radius:999px;color:var(--quiet-muted);font-size:9px;font-weight:700;letter-spacing:.08em;line-height:1.3}
+@media(max-width:767px){.quiet-feed{padding:0 0 32px}.quiet-feed-stream{gap:6px}}

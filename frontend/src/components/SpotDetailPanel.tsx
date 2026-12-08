@@ -120,6 +120,22 @@ function PinIcon() {
   );
 }
 
+function HeartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M20.8 5.8a5.2 5.2 0 0 0-7.4 0L12 7.2l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 22l8.8-8.8a5.2 5.2 0 0 0 0-7.4Z" />
+    </svg>
+  );
+}
+
+function CommentIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 9 9 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 1 1 16.1-3.8Z" />
+    </svg>
+  );
+}
+
 /**
  * Full-photo detail view for the currently selected spot. The photograph comes
  * first at its natural ratio; known metadata follows. The map only mounts when
@@ -291,6 +307,15 @@ export default function SpotDetailPanel({
                 {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
               </a>
             </p>
+          </div>
+
+          <div className="quiet-detail-social" aria-label="Social actions">
+            <button type="button" className="quiet-action" disabled aria-disabled="true" data-testid="social-like" title="Likes arrive with the C2 social layer">
+              <HeartIcon /> Like <span className="quiet-c2-label">C2</span>
+            </button>
+            <button type="button" className="quiet-action" disabled aria-disabled="true" data-testid="social-comment" title="Comments arrive with the C2 social layer">
+              <CommentIcon /> Comment <span className="quiet-c2-label">C2</span>
+            </button>
           </div>
 
           <div className="quiet-detail-actions">
