@@ -88,3 +88,30 @@ AS-02 and AS-04 may overlap only if global cap and write ownership permit; AS-03
 
 ## 12. Closeout
 Actual comparable screenshots/videos, guest first photo, swipe continuity and both discovery modes (distance/order/fallback/privacy), upload decision count/time, auth boundary, share-to-browse, persistence, errors and restrictions; content provenance; no unsupported market/retention claims. Report exact HEAD, independent review, completed/attempted/parked tickets, route/time/usage/stop reason, no PAYG. Existing Shared MA Portal, same versioned artifacts, review_focus and verified media controls or workaround. Human-only Ready/Merge.
+
+## 13. 2026-12-09 superseding complete-MVP milestone (binding)
+
+Authority: AE Goal #202 comment `7526952824`, Human receipt `7527011693`, WDev v1.24 blob `abbd4f31815708ffb35519047dbc27ab3653470c`. This supersedes the earlier deferred-social interpretation while preserving C1 design and prior evidence. 8h window, 16 leaf starts, 2 concurrent, 2 repairs/lane, DeepSeek Max, no PAYG/live provider/new cloud. Human Merge Gate.
+
+### A1 — C1 final correction (separate #46)
+The feed is only complete, uncropped photographs at native ratio: no byline/title/caption/hashtags/action row/count/overlay in the feed. Minimal app navigation/mode switch remains outside the photo. A tap/keyboard opens detail with actual author, optional caption/hashtags, known place/time/framing, and heart/comment/share only in detail. Until C2, heart/comment are visibly staged and disabled; no fake counts. C1 must not add C2 data. #46 exact corrected head must pass a focused review before isolated C2 stacking.
+
+### A2/A3 — C2 and real social (existing #47)
+Build on the corrected C1 candidate in the existing #47 branch/worktree (one-time isolated draft stack/rebase; no merge of #46, no new integration PR). Preserve `main` and all legacy URL records/URLs.
+
+- Backend additive schema: nullable lat/lng, nullable title/caption, hashtags (author input only), media key, `Like` unique(user,spot), bounded plain-text `Comment`, timestamps. Old PhotoSpot/url creation remains compatible.
+- Real image file: native file picker with JPEG/PNG/WebP <=10 MiB, preview, <=3 main publish decisions, optional caption/location/hashtags/tips; no mandatory title/coords. Server validates magic bytes/type/size, random key, safe local media root outside git, strips EXIF/GPS/ancillary metadata before serving, serves only published records, owner-only edit/delete, failed DB write leaves no visible orphan, restart persists. No arbitrary path/URL fetch, no new cloud/provider. A local bounded base64 JSON upload is acceptable if it enforces the same byte/MIME/body limits and avoids an unjustified dependency.
+- Discovery: Nearby default intent but geolocation only after a clear action; round viewer coords to 0.01°, hold in ephemeral client memory only, never send/store/log. Haversine nearest-first stable by id; denied/unavailable/sparse/manual known-area fallback clearly labelled; no fake region names. Inspiration: 0.5° buckets + unknown bucket, seeded interleave, no duplicates within session, no silent reshuffle, stable by seed.
+- Social: authenticated idempotent like/unlike unique per user/post; bounded comment list/create/delete-own, plain-text React rendering, pagination, owner auth, guest read/share; no fake counts, no HTML, no follower graph/DM/recommendation/moderation platform. External share via native share/link copy; in-app repost deferred. Minimal author gallery optional after core.
+- Guest share opens exact published photo logged out and continues discovery. Existing auth/create/map-on-demand/errors remain.
+
+### A4 — integrated acceptance
+Mobile 390x844 guest sees >=10 distinct DB-backed posts photo-only, opens detail, reads actual author/caption/tags/known metadata, shares to logged-out friend, continues; signs in, likes/comments, reloads/restarts persistence, uploads local image, edits/deletes, second account cannot mutate; errors. Desktop 1440x900 same direction, no default map. Actual source-vs-product, screenshots/video, first-image priority, no overflow, keyboard/back/focus. Fixture/synthetic seed posts and map AuthFailure clearly labelled. No production claim.
+
+### Added AC/tickets
+| ID | Observable pass | Owner |
+|---|---|---|
+| AC-B09 | Real authenticated like/unlike + comment create/list/delete-own; guest read/share; no fake counts/injection; persistence/ownership negatives | AS-08 |
+| AC-B10 | Complete guest->detail->share->continue and publish/social/restart E2E at 390/1440 with >=10 DB posts; exact-head review/Portal | AS-09 |
+
+AS-08 owns social; AS-09 owns integrated evidence. Existing AS-01..07 remain valid except where this section expands them. AS-02R/03/04/05/06/07 must be updated to this superseding scope before the Worker. Parent may repair within frozen scope. No Ready/Merge/deploy.

@@ -23,3 +23,6 @@ Use Vite SSR to load the pure ordering module. Cases:
 
 ## Checks
 `cd frontend && node --test tests/discovery.test.mjs && pnpm lint && pnpm build`; real mobile Chromium both modes, deny permission, manual area, sparse area, share continuation.
+
+## 2026-12-09 complete-MVP amendment
+Superseding scope is frozen in spec §13 and Goal #202 receipts 7526952824 / 7527011693. One-time isolated Draft stacking of existing #47 on the reviewed C1 candidate is authorized; do not merge #46 or change canonical main. Implement the expanded C2/social scope under the same AC/checks; no new PR, provider, cloud, Ready/Merge/deploy. Parent/Worker must record exact ancestry and revalidate after any C1 change.
