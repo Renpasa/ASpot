@@ -389,7 +389,11 @@ export default function SpotDetailPanel({
     setCommentError('');
     try {
       const created = await createComment(spot.id, body);
-      setComments((previous) => [...previous, created]);
+      setComments((previous) =>
+        previous.some((comment) => comment.id === created.id)
+          ? previous
+          : [...previous, created],
+      );
       const nextCount = commentCount + 1;
       setCommentCount(nextCount);
       setCommentBody('');
@@ -427,7 +431,14 @@ export default function SpotDetailPanel({
     setCommentsError('');
     try {
       const page = await fetchComments(spot.id, nextCursor);
-      setComments((previous) => [...previous, ...page.comments]);
+      setComments((previous) => {
+        return [
+          ...previous,
+          ...page.comments.filter(
+            (comment) => !previous.some((item) => item.id === comment.id),
+          ),
+        ];
+      });
       setNextCursor(page.nextCursor);
       setCommentCount(page.total);
     } catch (error) {

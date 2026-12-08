@@ -8,6 +8,7 @@ import {
   deleteMediaFile,
   newMediaKey,
   publicMediaUrl,
+  readMediaFile,
   writeMediaFile,
 } from '../utils/media.util';
 import {
@@ -360,11 +361,29 @@ export const deleteSpot = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Forbidden: You can only delete your own spots' });
     }
 
-    await prisma.photoSpot.delete({ where: { id: spotId } });
+    let mediaBackup: Buffer | null = null;
     if (spot.media_key) {
-      await deleteMediaFile(spot.media_key).catch((error) => {
-        console.error('Failed to delete media file:', error);
-      });
+      try {
+        mediaBackup = await readMediaFile(spot.media_key);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          throw error;
+        }
+      }
+      await deleteMediaFile(spot.media_key);
+    }
+
+    try {
+      await prisma.photoSpot.delete({ where: { id: spotId } });
+    } catch (error) {
+      // Do not leave a published row pointing at a file we removed if the DB
+      // delete loses a race. Restore the sanitized derivative best-effort.
+      if (spot.media_key && mediaBackup) {
+        await writeMediaFile(spot.media_key, mediaBackup).catch((restoreError) => {
+          console.error('Failed to restore media after DB delete error:', restoreError);
+        });
+      }
+      throw error;
     }
     return res.status(204).send();
   } catch (error) {
