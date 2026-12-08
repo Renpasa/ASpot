@@ -16,6 +16,12 @@ import { MAX_IMAGE_BYTES } from '../utils/image.util';
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 const describeDb = hasDb ? describe : describe.skip;
 
+// Static imports still construct a Prisma client when this suite is skipped.
+// Close it so the mocked unit run exits cleanly without a database.
+afterAll(async () => {
+  if (!hasDb) await prisma.$disconnect();
+});
+
 const JPEG =
   '/9j/4AAQSkZJRgABAgAAAQABAAD//gAPTGF2YzYzLjEuMTAyAP/bAEMACAQEBAQEBQUFBQUFBgYGBgYGBgYGBgYGBgcHBwgICAcHBwYGBwcICAgICQkJCAgICAkJCgoKDAwLCw4ODhERFP/EAEwAAQEAAAAAAAAAAAAAAAAAAAAEAQEBAAAAAAAAAAAAAAAAAAAFBhABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIAAYACAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AIQAC4f/2Q==';
 const PNG =
