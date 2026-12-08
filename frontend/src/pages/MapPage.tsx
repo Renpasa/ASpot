@@ -42,8 +42,10 @@ export default function MapPage() {
   const [pendingAction, setPendingAction] = useState<'create' | null>(null);
   const { user } = useAuth();
   const detailTriggerRef = useRef<HTMLElement | null>(null);
+  const selectedSpotRef = useRef<PhotoSpot | null>(null);
 
   const selectSpot = useCallback((spot: PhotoSpot | null) => {
+    selectedSpotRef.current = spot;
     setSelectedSpot(spot);
     const current = readSpotParam();
     if (!spot) { if (current.present) writeSpotParam(null, 'replace'); return; }
@@ -66,9 +68,9 @@ export default function MapPage() {
     detailTriggerRef.current = null;
     selectSpot(null);
     requestAnimationFrame(() => {
-      if (trigger?.isConnected) { trigger.focus(); return; }
+      if (trigger?.isConnected) { trigger.focus({ preventScroll: true }); return; }
       if (closingId !== null) {
-        document.querySelector<HTMLElement>(`[data-spot-card="${closingId}"]`)?.focus();
+        document.querySelector<HTMLElement>(`[data-spot-card="${closingId}"]`)?.focus({ preventScroll: true });
       }
     });
   }, [selectedSpot, selectSpot]);
@@ -100,19 +102,27 @@ export default function MapPage() {
     const { present, id } = readSpotParam();
     if (!present) return;
     const match = id === null ? undefined : spots.find(spot => spot.id === id);
-    if (match) setSelectedSpot(match);
-    else { setSelectedSpot(null); writeSpotParam(null, 'replace'); }
+    if (match) { selectedSpotRef.current = match; setSelectedSpot(match); }
+    else { selectedSpotRef.current = null; setSelectedSpot(null); writeSpotParam(null, 'replace'); }
   }, [loading, error, spots]);
   useEffect(() => {
     const handlePopState = () => {
+      const trigger = detailTriggerRef.current;
+      const closingId = selectedSpotRef.current?.id ?? null;
       detailTriggerRef.current = null;
       const { present, id } = readSpotParam();
-      if (!present) { setSelectedSpot(null); return; }
-      if (id === null) { setSelectedSpot(null); writeSpotParam(null, 'replace'); return; }
+      const restoreFocus = () => requestAnimationFrame(() => {
+        if (trigger?.isConnected) { trigger.focus({ preventScroll: true }); return; }
+        if (closingId !== null) {
+          document.querySelector<HTMLElement>(`[data-spot-card="${closingId}"]`)?.focus({ preventScroll: true });
+        }
+      });
+      if (!present) { selectedSpotRef.current = null; setSelectedSpot(null); restoreFocus(); return; }
+      if (id === null) { selectedSpotRef.current = null; setSelectedSpot(null); writeSpotParam(null, 'replace'); restoreFocus(); return; }
       if (!spotsLoadedRef.current) return;
       const match = spotsRef.current.find(spot => spot.id === id);
-      if (match) setSelectedSpot(match);
-      else { setSelectedSpot(null); writeSpotParam(null, 'replace'); }
+      if (match) { selectedSpotRef.current = match; setSelectedSpot(match); }
+      else { selectedSpotRef.current = null; setSelectedSpot(null); writeSpotParam(null, 'replace'); restoreFocus(); }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -169,6 +179,7 @@ export default function MapPage() {
 
   return (
     <div className="journal-app">
+      <h1 className="quiet-visually-hidden">ASpot — photo inspiration</h1>
       <style>{`@keyframes map-bounce{0%{transform:translateY(0)}100%{transform:translateY(-10px)}}`}</style>
       {showSuccessToast && <div className="journal-success-toast" role="status"><span>Spot successfully created!</span>{createdSpot && <button type="button" data-testid="share-created-spot" onClick={handleCopyCreatedSpotLink} className="journal-share">{createdCopyState === 'copied' ? 'Link copied!' : createdCopyState === 'failed' ? 'Copy failed' : 'Copy link'}</button>}</div>}
       <Header onLoginClick={() => setIsAuthModalOpen(true)} onAddSpotClick={toggleCreatingMode} isCreatingMode={isCreatingMode} />
@@ -204,6 +215,7 @@ export default function MapPage() {
           key={selectedSpot.id}
           spot={selectedSpot}
           spots={spots}
+          isNewlyCreated={showSuccessToast && createdSpot?.id === selectedSpot.id}
           isMapOpen={isDetailMapOpen}
           onToggleMap={() => setIsDetailMapOpen((open) => !open)}
           onClear={closeDetail}

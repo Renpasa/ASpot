@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { SyntheticEvent } from 'react';
 import type { PhotoSpot } from '../types';
 import { copyTextToClipboard } from '../utils/clipboard';
 import SpotMap from './SpotMap';
@@ -6,6 +7,7 @@ import SpotMap from './SpotMap';
 interface Props {
   spot: PhotoSpot;
   spots: PhotoSpot[];
+  isNewlyCreated?: boolean;
   isMapOpen: boolean;
   onToggleMap: () => void;
   onClear: () => void;
@@ -13,33 +15,144 @@ interface Props {
   onSelectSpot: (spot: PhotoSpot) => void;
 }
 
+const COMMON_RATIOS: ReadonlyArray<readonly [number, number]> = [
+  [1, 1],
+  [4, 5],
+  [5, 4],
+  [2, 3],
+  [3, 2],
+  [3, 4],
+  [4, 3],
+  [9, 16],
+  [16, 9],
+  [5, 7],
+  [7, 5],
+  [2, 1],
+  [1, 2],
+];
+
 /**
- * Full-photo detail view for the currently selected spot. The photo is shown
- * complete before any metadata; the map only mounts when the reader asks for it.
+ * Framing is derived from the loaded image's own natural dimensions, so it
+ * reports the real shape of the photograph rather than an invented camera
+ * angle, body, lens or capture time.
+ */
+const describeFraming = (width: number, height: number): string | null => {
+  if (!width || !height) return null;
+  const ratio = width / height;
+  const orientation = Math.abs(ratio - 1) <= 0.015 ? 'Square' : ratio < 1 ? 'Portrait' : 'Landscape';
+  const match = COMMON_RATIOS.find(([w, h]) => Math.abs(ratio - w / h) / (w / h) <= 0.02);
+  const shape = match
+    ? `${match[0]}:${match[1]}`
+    : ratio >= 1
+      ? `${ratio.toFixed(2)}:1`
+      : `1:${(1 / ratio).toFixed(2)}`;
+  return `${orientation} · ${shape} · uncropped`;
+};
+
+const initialOf = (username?: string): string => {
+  const name = username?.trim().replace(/^@/, '');
+  return name ? name.charAt(0).toUpperCase() : '?';
+};
+
+const handleOf = (username?: string): string => {
+  const name = username?.trim().replace(/^@/, '');
+  return name ? `@${name}` : 'Anonymous';
+};
+
+function BackIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M19 12H5" />
+      <path d="m11 6-6 6 6 6" />
+    </svg>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M12 3.5v11" />
+      <path d="m7.75 7.75 4.25-4.25 4.25 4.25" />
+      <path d="M6 10.5H4.75A1.75 1.75 0 0 0 3 12.25v7A1.75 1.75 0 0 0 4.75 21h14.5A1.75 1.75 0 0 0 21 19.25v-7a1.75 1.75 0 0 0-1.75-1.75H18" />
+    </svg>
+  );
+}
+
+function PinIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M12 21s6.5-5.4 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15.6 12 21 12 21Z" />
+      <circle cx="12" cy="10.5" r="2.4" />
+    </svg>
+  );
+}
+
+/**
+ * Full-photo detail view for the currently selected spot. The photograph comes
+ * first at its natural ratio; known metadata follows. The map only mounts when
+ * the reader asks for it. Native dialog semantics provide focus containment and
+ * Escape dismissal while MapPage keeps the existing scroll lock and focus
+ * restoration.
  */
 export default function SpotDetailPanel({
   spot,
   spots,
+  isNewlyCreated = false,
   isMapOpen,
   onToggleMap,
   onClear,
   hoveredSpotId,
   onSelectSpot,
 }: Props) {
-  const fallbackUrl = `https://picsum.photos/seed/${spot.id}/1200/800`;
-  const [imageSrc, setImageSrc] = useState(spot.photo_url || fallbackUrl);
-  const [imageFailed, setImageFailed] = useState(false);
-  // One fallback attempt only: retrying a failing fallback would loop forever.
-  const fallbackAttempted = useRef(false);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const mapRef = useRef<HTMLDivElement | null>(null);
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const copyTimeoutRef = useRef<number | undefined>(undefined);
-
-  const entryIndex = spots.findIndex((item) => item.id === spot.id);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [framing, setFraming] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
     closeRef.current?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, []);
 
   useEffect(() => {
@@ -47,139 +160,184 @@ export default function SpotDetailPanel({
   }, [isMapOpen]);
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClear();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClear]);
-
-  useEffect(() => {
     return () => clearTimeout(copyTimeoutRef.current);
   }, []);
+
+  const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    // Keep React in charge of unmounting so the ?spot= URL and focus return
+    // follow the same path as the visible back button.
+    event.preventDefault();
+    onClear();
+  };
 
   // Selection synchronously puts ?spot=<id> in the URL, so the current href is
   // the shareable deep link for this entry.
   const handleCopyLink = async () => {
-    const ok = await copyTextToClipboard(window.location.href);
-    setCopyState(ok ? 'copied' : 'failed');
+    const copied = await copyTextToClipboard(window.location.href);
+    setCopyState(copied ? 'copied' : 'failed');
     clearTimeout(copyTimeoutRef.current);
     copyTimeoutRef.current = window.setTimeout(() => setCopyState('idle'), 2000);
   };
 
+  const username = spot.user?.username;
+  const handle = handleOf(username);
+  const imageUnavailable = !spot.photo_url || imageFailed;
+
   return (
-    <section
+    <dialog
+      ref={dialogRef}
+      className="quiet-detail"
+      aria-labelledby="quiet-detail-title"
       data-testid="spot-detail-panel"
-      role="dialog"
-      aria-label={`Selected spot: ${spot.title}`}
-      className="journal-detail"
+      onCancel={handleCancel}
     >
-      <button
-        ref={closeRef}
-        type="button"
-        onClick={onClear}
-        data-testid="spot-detail-close"
-        className="journal-close journal-detail-close"
-      >
-        Close
-      </button>
-
-      {imageFailed ? <div className="journal-detail-fallback" role="img" aria-label={`Photo unavailable for ${spot.title}`}>Photo unavailable</div> : <img
-        src={imageSrc}
-        alt={spot.title}
-        className="journal-detail-photo"
-        onError={() => {
-          if (!fallbackAttempted.current && imageSrc !== fallbackUrl) {
-            fallbackAttempted.current = true;
-            setImageSrc(fallbackUrl);
-          } else {
-            setImageFailed(true);
-          }
-        }}
-      />}
-
-      <div className="journal-detail-copy">
-        <span className="journal-kicker">
-          {entryIndex >= 0 ? `ENTRY ${String(entryIndex + 1).padStart(2, '0')}` : 'FIELD NOTE'}
-        </span>
-        <h3 data-testid="spot-detail-title" className="journal-detail-title">
-          {spot.title}
-        </h3>
-
-        {spot.user?.username && (
-          <p className="journal-detail-meta">
-            <span>By</span> {spot.user.username}
-          </p>
-        )}
-        {spot.best_time && (
-          <p className="journal-detail-meta">
-            <span>Best time</span> {spot.best_time}
-          </p>
-        )}
-
-        <div className="journal-detail-location">
-          <span className="journal-detail-meta"><span>Location</span></span>
-          <p data-testid="spot-detail-coordinates" className="journal-detail-coordinates">
-            <a
-              href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid={`coords-spot-${spot.id}`}
-              className="journal-coordinates"
-              title="Open in Google Maps"
-            >
-              {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
-            </a>
-          </p>
-        </div>
-
-        {spot.composition_tips && (
-          <div className="journal-detail-note">
-            <h4>Composition tips</h4>
-            <p data-testid="spot-detail-tips">{spot.composition_tips}</p>
-          </div>
-        )}
-
-        <div className="journal-detail-actions">
-          <button
-            type="button"
-            data-testid="spot-detail-map"
-            aria-expanded={isMapOpen}
-            onClick={onToggleMap}
-            className="journal-button journal-button-secondary"
-          >
-            {isMapOpen ? 'Hide map' : 'View map'}
-          </button>
-          <button
-            type="button"
-            data-testid={`share-spot-${spot.id}`}
-            onClick={handleCopyLink}
-            className="journal-share"
-          >
-            {copyState === 'copied' ? 'Link copied!' : copyState === 'failed' ? 'Copy failed' : 'Copy link'}
-          </button>
-        </div>
-
-        {isMapOpen && (
-          <div ref={mapRef} className="journal-detail-map">
-            <span className="journal-map-stamp" aria-hidden="true">FIELD<br />MAP</span>
-            <p className="journal-map-unavailable">The map service may be unavailable; journal entries remain accessible.</p>
-            <div className="journal-map-canvas">
-              <SpotMap
-                spots={spots}
-                selectedSpot={spot}
-                hoveredSpotId={hoveredSpotId}
-                onSelectSpot={onSelectSpot}
-                initialCenter={{ lat: spot.lat, lng: spot.lng }}
-                initialZoom={15}
-              />
-            </div>
-          </div>
-        )}
+      <div className="quiet-detail-bar">
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClear}
+          data-testid="spot-detail-close"
+          className="quiet-icon-button quiet-detail-back"
+          aria-label="Back to feed"
+        >
+          <BackIcon />
+          <span className="quiet-detail-back-label" aria-hidden="true">Back to feed</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleCopyLink}
+          className="quiet-icon-button"
+          aria-label="Copy link to this spot"
+        >
+          <ShareIcon />
+        </button>
       </div>
-    </section>
+
+      <div className="quiet-detail-inner">
+        <figure className="quiet-detail-figure">
+          {imageUnavailable ? (
+            <div
+              className="quiet-photo-fallback quiet-detail-fallback"
+              role="img"
+              aria-label={`Photo unavailable for ${spot.title}`}
+            >
+              Photo unavailable
+            </div>
+          ) : (
+            <img
+              src={spot.photo_url}
+              alt={`${spot.title}${username ? ` — photo by ${handle}` : ''}`}
+              className="quiet-detail-photo"
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              onLoad={(event) =>
+                setFraming(
+                  describeFraming(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight),
+                )
+              }
+              onError={() => setImageFailed(true)}
+            />
+          )}
+        </figure>
+
+        <div className="quiet-detail-copy">
+          {isNewlyCreated && (
+            <p className="quiet-detail-created" role="status">
+              Spot successfully created! The link to this entry is ready to share.
+            </p>
+          )}
+          <div>
+            <h3 id="quiet-detail-title" data-testid="spot-detail-title" className="quiet-detail-title">
+              {spot.title}
+            </h3>
+            {spot.best_time && (
+              <p className="quiet-detail-sub">
+                <span className="quiet-meta-label">Best light / time</span>
+                {spot.best_time}
+              </p>
+            )}
+          </div>
+
+          <div className="quiet-detail-byline">
+            <span className="quiet-avatar" aria-hidden="true">{initialOf(username)}</span>
+            <span>{handle}</span>
+          </div>
+
+          {spot.composition_tips && (
+            <section className="quiet-detail-note" aria-label="Photographer notes">
+              <h4>Field note</h4>
+              <p data-testid="spot-detail-tips">{spot.composition_tips}</p>
+            </section>
+          )}
+
+          <div className="quiet-detail-facts">
+            {framing && (
+              <p className="quiet-detail-framing">
+                <span className="quiet-meta-label">Framing</span>
+                {framing}
+              </p>
+            )}
+            <p className="quiet-detail-location" data-testid="spot-detail-coordinates">
+              <span className="quiet-meta-label">Location</span>
+              <a
+                href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={`coords-spot-${spot.id}`}
+                className="quiet-detail-coordinates"
+                title="Open in Google Maps"
+              >
+                {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
+              </a>
+            </p>
+          </div>
+
+          <div className="quiet-detail-actions">
+            <button
+              type="button"
+              data-testid="spot-detail-map"
+              aria-expanded={isMapOpen}
+              aria-controls={isMapOpen ? 'quiet-detail-map' : undefined}
+              onClick={onToggleMap}
+              className="quiet-action"
+            >
+              <PinIcon />
+              {isMapOpen ? 'Hide map' : 'View location / map'}
+            </button>
+            <button
+              type="button"
+              data-testid={`share-spot-${spot.id}`}
+              onClick={handleCopyLink}
+              className="quiet-action"
+            >
+              <ShareIcon />
+              {copyState === 'copied' ? 'Link copied' : copyState === 'failed' ? 'Copy failed' : 'Share'}
+            </button>
+            <span className="quiet-action-status" role="status" aria-live="polite">
+              {copyState === 'copied' ? 'Link copied' : copyState === 'failed' ? 'Copy failed' : ''}
+            </span>
+          </div>
+
+          {isMapOpen && (
+            <div ref={mapRef} id="quiet-detail-map" className="journal-detail-map quiet-detail-map">
+              <p className="journal-map-unavailable">
+                The map service may be unavailable; journal entries remain accessible.
+              </p>
+              <div className="journal-map-canvas">
+                <SpotMap
+                  spots={spots}
+                  selectedSpot={spot}
+                  hoveredSpotId={hoveredSpotId}
+                  onSelectSpot={onSelectSpot}
+                  initialCenter={{ lat: spot.lat, lng: spot.lng }}
+                  initialZoom={15}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </dialog>
   );
 }

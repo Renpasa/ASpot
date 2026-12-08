@@ -14,6 +14,22 @@ This file records the selected C visual source and the implementation contract. 
 
 Source system export: `aspot-stitch/evidence/stitch/c-journal/theme.json` and `design-system.md`. No new Stitch generation is authorized. No private asset is committed or served by the product.
 
+## 0.1 Human revision — 2026-12-08 (binding for C1 implementation)
+
+Human accepted the **Quiet Frame** mobile direction and requested bounded C1 implementation: [Goal #202 comment 7511043533](https://github.com/Renpasa/ag-environment-config/issues/202#issuecomment-7511043533). The accepted mobile source is Portal edition `20261207-aspot-ig-feed-r7` version `2ea1d235c00a11e7`: private Stitch mobile feed `14ab0e80530c4afabe49e9359146956f` and detail `921e8c2e9da241768984ff10184129c8`. Desktop is an adaptation of the same language, not a separately approved identity.
+
+This revision supersedes the Field Journal palette/typography and card/detail visual requirements in sections 1–3 for the C1 implementation. The functional contract in section 4 (URL/detail hooks, auth/create/map/share/error/keyboard/mobile/desktop) remains binding. The implementation uses only existing `PhotoSpot` data; it does not invent camera angle, capture timestamp, place relation or other metadata.
+
+| Token | Value |
+|---|---|
+| Canvas | `#fbfbfa` |
+| Ink | `#181a1a` |
+| Muted | `#5f6363` |
+| Rule | `#e7e4df` |
+| Fill | `#edeae5` |
+
+Layout: mobile feed is one full-bleed native-ratio photo stream; desktop feed is a centred ~680px column with a ~1120px header. Detail is a full-photo dialog; the first feed image is eager/high priority, later images lazy; the map mounts only on demand. Photo framing is derived from the loaded image's natural dimensions and labelled **Framing**, not camera angle. `best_time` is labelled **Best light / time**; `composition_tips` is labelled **Field note**. No private Stitch asset is committed or served by the product.
+
 ## 0. Human correction — 2026-12-06 (binding)
 Human: C1 should first present the complete beautiful photo; only when interested, tap photo to reveal remaining detailed information. This supersedes map-first and always-visible metadata layout requirements below. Keep Field Journal palette/typography and existing source/functional compatibility, not a new design contest. C1 is not approved to merge yet. Use existing image URL and existing detail/map/create/share, no new provider, backend, upload or recommendation. The corrected view is a gallery first: show entire image without cropping (aspect-ratio aware, contain/natural sizing, no stretching), image primary and no competing map or lengthy text on initial mobile/desktop view. Minimal chrome and optional tiny title/place if useful, not required. Click/tap/keyboard opens a detail view with original photo, title, author, location, time, tips, map and sharing where known. Map is on demand (detail or explicit map view; create may open map); preserve association, selected pin and existing deep links/back/forward/close/scroll. Map failure remains honest, cannot prevent gallery/details browsing. On desktop map may be secondary only after user explicitly opens details/map; mobile no map above initial gallery. Restore focus/scroll on close. Show portrait, landscape and square cases complete, not clipped. Existing C1 screenshots/video no longer prove revised UI. Require same-state desktop 1440×900 and mobile 390×844 browser before/after plus click-photo→detail→close, deep link, share/create access, failed photo/map, keyboard. No new Stitch, UI framework or C2 work. Main confirms focus; independent recheck at final exact HEAD, Human separate visual/merge gate.
 
