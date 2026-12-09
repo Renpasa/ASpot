@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:discovery": "node --test tests/discovery.test.mjs"
   },
   "dependencies": {
     "@googlemaps/markerclusterer": "^2.6.2",

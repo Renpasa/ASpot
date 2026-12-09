@@ -8,7 +8,9 @@
     "dev": "nodemon src/server.ts",
     "build": "tsc",
     "pretest": "prisma generate",
-    "test": "jest"
+    "test": "jest",
+    "seed": "ts-node prisma/seed.ts",
+    "test:db": "jest src/__tests__/integration.media-social.test.ts"
   },
   "keywords": [],
   "author": "",

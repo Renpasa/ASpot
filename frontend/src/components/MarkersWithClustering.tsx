@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { MarkerClusterer } from '@googlemaps/markerclusterer';
 import type { Marker } from '@googlemaps/markerclusterer';
@@ -26,6 +26,17 @@ export default function MarkersWithClustering({
 
   // Store callbacks/state in refs so listeners always use latest without needing to recreate markers
   const onSelectSpotRef = useRef(onSelectSpot);
+  const locatedSpots = useMemo(
+    () =>
+      spots.filter(
+        (spot): spot is PhotoSpot & { lat: number; lng: number } =>
+          typeof spot.lat === 'number' &&
+          typeof spot.lng === 'number' &&
+          Number.isFinite(spot.lat) &&
+          Number.isFinite(spot.lng),
+      ),
+    [spots],
+  );
   useEffect(() => {
     onSelectSpotRef.current = onSelectSpot;
   }, [onSelectSpot]);
@@ -52,7 +63,7 @@ export default function MarkersWithClustering({
     setMarkers(prevMarkers => {
       // Determine which spots are new or removed
       const newMarkers: Record<number, ClusterableMarker> = { ...prevMarkers };
-      const currentSpotIds = new Set(spots.map(s => s.id));
+      const currentSpotIds = new Set(locatedSpots.map(s => s.id));
       let changed = false;
       
       // Remove old markers
@@ -65,7 +76,7 @@ export default function MarkersWithClustering({
         }
       });
 
-      spots.forEach(spot => {
+      locatedSpots.forEach(spot => {
         if (!newMarkers[spot.id]) {
           changed = true;
           
@@ -78,7 +89,7 @@ export default function MarkersWithClustering({
 
           const marker = new markerLibrary.AdvancedMarkerElement({
             position: { lat: spot.lat, lng: spot.lng },
-            title: spot.title,
+            title: spot.title ?? 'Untitled photo',
             content: pinElement.element,
           });
 
@@ -105,13 +116,13 @@ export default function MarkersWithClustering({
       }
       return prevMarkers;
     });
-  }, [spots, map, markerLibrary]);
+  }, [locatedSpots, map, markerLibrary]);
 
   // Update marker styles based on hover and selection state (fast path)
   useEffect(() => {
     if (!markerLibrary) return;
     
-    spots.forEach(spot => {
+    locatedSpots.forEach(spot => {
       const marker = markers[spot.id];
       if (!marker) return;
 
@@ -133,7 +144,7 @@ export default function MarkersWithClustering({
 
       marker.content = pinElement.element;
     });
-  }, [spots, markers, selectedSpotId, hoveredSpotId, markerLibrary]);
+  }, [locatedSpots, markers, selectedSpotId, hoveredSpotId, markerLibrary]);
 
   return null;
 }
