@@ -138,8 +138,8 @@ export default function DiscoveryBar({
       {fixtureCount > 0 && (
         <p className="quiet-demo-note">
           Demo dataset — {fixtureCount} synthetic fixture{' '}
-          {fixtureCount === 1 ? 'post' : 'posts'} made for this product test. Not real places or
-          photographers.
+          {fixtureCount === 1 ? 'post' : 'posts'} plus rights-verified photos; attribution appears
+          in each photo's detail.
         </p>
       )}
     </section>
