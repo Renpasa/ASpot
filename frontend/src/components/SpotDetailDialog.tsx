@@ -51,14 +51,14 @@ export default function SpotDetailDialog({ spot, onClose, onRequestAuth }: Props
       className="w-[calc(100%_-_2rem)] max-w-4xl max-h-[calc(100dvh_-_2rem)] rounded-xl border-0 p-0 shadow-2xl backdrop:bg-black/60"
     >
       <div className="max-h-[calc(100dvh_-_2rem)] overflow-y-auto bg-white">
-        <div className="flex items-start justify-between gap-4 p-4 sm:p-6">
+        <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-6">
           <div className="min-w-0">
             <p className="text-sm font-medium uppercase tracking-wide text-gray-500">Photo spot</p>
             <h2 id="spot-detail-title" className="mt-1 break-words text-2xl font-bold text-gray-900">
               {spot.title}
             </h2>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleShare}

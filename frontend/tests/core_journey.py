@@ -115,6 +115,10 @@ def build_expired_jwt(secret: str, user_id: int, username: str) -> str:
     return f"{header}.{payload}.{_b64url(signature)}"
 
 
+def evidence_filename(stem: str, suffix: str, extension: str) -> str:
+    return f"{stem}{suffix}.{extension}"
+
+
 class Journey:
     def __init__(self, args, evidence: Evidence):
         self.args = args
@@ -365,6 +369,28 @@ class Journey:
                 buttons,
                 horizontallyOutside,
                 hasTextarea: !!d.querySelector('textarea#spot-comment'),
+                title: (() => {
+                    const el = d.querySelector('#spot-detail-title');
+                    const rect = el.getBoundingClientRect();
+                    const style = getComputedStyle(el);
+                    const lineHeight = parseFloat(style.lineHeight);
+                    const range = document.createRange();
+                    range.selectNodeContents(el);
+                    const visualLines = [...range.getClientRects()].filter(r => r.width > 1 && r.height > 1).length;
+                    const geometricLines = lineHeight > 0 ? Math.round(rect.height / lineHeight) : 0;
+                    const headerControls = buttons.filter(b => /^(Share photo link|Back to photos)$/.test(b.label));
+                    const overlaps = headerControls.filter(b => {
+                        const overlapWidth = Math.min(rect.right, b.rect.right) - Math.max(rect.left, b.rect.left);
+                        const overlapHeight = Math.min(rect.bottom, b.rect.bottom) - Math.max(rect.top, b.rect.top);
+                        return overlapWidth > 0.5 && overlapHeight > 0.5;
+                    }).map(b => b.label);
+                    return {
+                        lines: Math.max(visualLines, geometricLines),
+                        lineHeight,
+                        rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height },
+                        overlaps,
+                    };
+                })(),
             };
         }""")
         text = result["text"]
@@ -387,6 +413,16 @@ class Journey:
             },
         )
         self.resolve_image_ratio(page, prefix, "dialog[open] img", (600, 400), "contain")
+        self.evidence.require(
+            f"{prefix}.detail.title_legible_and_clear_of_controls",
+            1 <= result["title"]["lines"] <= 2 and not result["title"]["overlaps"],
+            {
+                "lines": result["title"]["lines"],
+                "lineHeight": result["title"]["lineHeight"],
+                "rect": result["title"]["rect"],
+                "overlaps": result["title"]["overlaps"],
+            },
+        )
         labels = {b["label"]: b for b in result["buttons"]}
         share_ok = any(label.startswith("Share photo link") for label in labels)
         like_ok = any(label in ("Like", "Unlike") for label in labels) and not any(
@@ -752,6 +788,12 @@ class Journey:
         evidence_dir = Path(self.args.evidence_dir)
         evidence_dir.mkdir(parents=True, exist_ok=True)
 
+        def shot(stem: str, full_page: bool) -> None:
+            page.screenshot(
+                path=str(evidence_dir / evidence_filename(stem, self.args.evidence_suffix, "png")),
+                full_page=full_page,
+            )
+
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             context = browser.new_context(
@@ -773,7 +815,7 @@ class Journey:
                 page.goto(self.base_url + "/", wait_until="domcontentloaded")
                 self.wait_for_feed(page)
                 self.feed_checks(page, "desktop")
-                page.screenshot(path=str(evidence_dir / "desktop-feed-1440x900.png"), full_page=True)
+                shot("desktop-feed-1440x900", True)
                 self.fallback_checks(page, "desktop")
 
                 self.scroll_roundtrip(page, "desktop")
@@ -781,12 +823,12 @@ class Journey:
                 self.login(page)
                 self.open_detail(page, "Core Journey Landscape")
                 self.detail_checks(page, "desktop", signed_in=True)
-                page.screenshot(path=str(evidence_dir / "desktop-detail-1440x900.png"), full_page=False)
+                shot("desktop-detail-1440x900", False)
                 self.share_check(page, "desktop")
                 self.social_flow(page, "desktop", mode="persist")
                 social_section = page.locator('dialog[open] section[aria-labelledby="social-panel-title"]')
                 social_section.scroll_into_view_if_needed()
-                page.screenshot(path=str(evidence_dir / "desktop-comments-1440x900.png"), full_page=False)
+                shot("desktop-comments-1440x900", False)
                 page.get_by_role("button", name="Back to photos").click()
                 page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=5000)
                 self.detail_fallback_check(page, "desktop")
@@ -799,18 +841,18 @@ class Journey:
                 page.reload(wait_until="domcontentloaded")
                 self.wait_for_feed(page)
                 self.feed_checks(page, "mobile")
-                page.screenshot(path=str(evidence_dir / "mobile-feed-390x844.png"), full_page=True)
+                shot("mobile-feed-390x844", True)
                 self.fallback_checks(page, "mobile")
 
                 self.scroll_roundtrip(page, "mobile")
                 self.open_detail(page, "Core Journey Landscape")
                 self.detail_checks(page, "mobile", signed_in=True)
-                page.screenshot(path=str(evidence_dir / "mobile-detail-390x844.png"), full_page=False)
+                shot("mobile-detail-390x844", False)
                 self.share_check(page, "mobile")
                 self.social_flow(page, "mobile", mode="operable")
                 social_section = page.locator('dialog[open] section[aria-labelledby="social-panel-title"]')
                 social_section.scroll_into_view_if_needed()
-                page.screenshot(path=str(evidence_dir / "mobile-comments-390x844.png"), full_page=False)
+                shot("mobile-comments-390x844", False)
                 page.get_by_role("button", name="Back to photos").click()
                 page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=5000)
                 self.detail_fallback_check(page, "mobile")
@@ -834,7 +876,7 @@ class Journey:
                     {"consoleErrors": self.counters["console_errors"][:8], "unexpected": unexpected_console[:5]},
                 )
             finally:
-                (evidence_dir / "browser.log").write_text(json.dumps({
+                (evidence_dir / evidence_filename("browser", self.args.evidence_suffix, "log")).write_text(json.dumps({
                     "consoleErrors": self.counters["console_errors"],
                     "pageErrors": self.counters["page_errors"],
                     "requestFailures": self.counters["request_failures"],
@@ -855,6 +897,11 @@ def parse_args(argv):
     parser.add_argument("--owner-email", default="journey.owner@example.test")
     parser.add_argument("--owner-password", default="JourneyPass123!")
     parser.add_argument("--expected-spots", type=int, default=40)
+    parser.add_argument(
+        "--evidence-suffix",
+        default="",
+        help="Suffix appended to generated evidence filenames (for example -final).",
+    )
     return parser.parse_args(argv)
 
 
@@ -862,12 +909,13 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     evidence_dir = Path(args.evidence_dir)
     evidence_dir.mkdir(parents=True, exist_ok=True)
-    evidence = Evidence(evidence_dir / "checks.json")
+    evidence = Evidence(evidence_dir / evidence_filename("checks", args.evidence_suffix, "json"))
     meta = {
         "baseUrl": args.base_url,
         "apiUrl": args.api_url,
         "viewports": {"desktop": DESKTOP, "mobile": MOBILE},
         "expectedSpots": args.expected_spots,
+        "evidenceSuffix": args.evidence_suffix,
     }
     exit_code = 0
     try:
