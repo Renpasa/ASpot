@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { PhotoSpot, CreateSpotPayload } from '../types';
+import type { LikeState, PhotoSpot, CreateSpotPayload, SocialComment, SpotSocial } from '../types';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api',
@@ -42,6 +42,31 @@ export const fetchSpots = async (): Promise<PhotoSpot[]> => {
 export const createSpot = async (data: CreateSpotPayload): Promise<PhotoSpot> => {
   const response = await api.post<PhotoSpot>('/spots', data);
   return response.data;
+};
+
+export const fetchSpotSocial = async (spotId: number, cursor?: number): Promise<SpotSocial> => {
+  const config = cursor === undefined ? undefined : { params: { cursor } };
+  const response = await api.get<SpotSocial>(`/spots/${spotId}/social`, config);
+  return response.data;
+};
+
+export const likeSpot = async (spotId: number): Promise<LikeState> => {
+  const response = await api.post<LikeState>(`/spots/${spotId}/likes`);
+  return response.data;
+};
+
+export const unlikeSpot = async (spotId: number): Promise<LikeState> => {
+  const response = await api.delete<LikeState>(`/spots/${spotId}/likes`);
+  return response.data;
+};
+
+export const createSpotComment = async (spotId: number, content: string): Promise<SocialComment> => {
+  const response = await api.post<SocialComment>(`/spots/${spotId}/comments`, { content });
+  return response.data;
+};
+
+export const deleteSpotComment = async (spotId: number, commentId: number): Promise<void> => {
+  await api.delete(`/spots/${spotId}/comments/${commentId}`);
 };
 
 export default api;

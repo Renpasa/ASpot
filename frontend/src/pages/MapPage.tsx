@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { APIProvider, Map, AdvancedMarker, Pin, useMap } from '@vis.gl/react-google-maps';
 import type { MapMouseEvent } from '@vis.gl/react-google-maps';
 import SpotList from '../components/SpotList';
-import SpotDetailPanel from '../components/SpotDetailPanel';
+import SpotDetailDialog from '../components/SpotDetailDialog';
 import { copyTextToClipboard } from '../utils/clipboard';
 import Header from '../components/Header';
 import AuthModal from '../components/AuthModal';
@@ -48,6 +48,8 @@ export default function MapPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedSpot, setSelectedSpot] = useState<PhotoSpot | null>(null);
+  const [markerScrollRequest, setMarkerScrollRequest] = useState<{ spotId: number } | null>(null);
+  const [isMapVisible, setIsMapVisible] = useState(false);
   const [hoveredSpotId, setHoveredSpotId] = useState<number | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   // Creation state
@@ -70,6 +72,7 @@ export default function MapPage() {
   useEffect(() => {
     if (user && pendingAction === 'create') {
       setIsCreatingMode(true);
+      setIsMapVisible(true);
       selectSpot(null);
       setNewSpotLocation(null);
       setPendingAction(null);
@@ -79,6 +82,7 @@ export default function MapPage() {
   useEffect(() => {
     if (!user && isCreatingMode) {
       setIsCreatingMode(false);
+      setIsMapVisible(false);
       setNewSpotLocation(null);
     }
   }, [user, isCreatingMode]);
@@ -199,8 +203,11 @@ export default function MapPage() {
       return;
     }
     
-    setIsCreatingMode(!isCreatingMode);
-    if (!isCreatingMode) {
+    const enteringCreationMode = !isCreatingMode;
+    setIsCreatingMode(enteringCreationMode);
+    setIsMapVisible(enteringCreationMode);
+    setMarkerScrollRequest(null);
+    if (enteringCreationMode) {
       // Entering creation mode
       selectSpot(null);
       setNewSpotLocation(null);
@@ -215,6 +222,7 @@ export default function MapPage() {
     const newSpot = await createSpot(data);
     await loadSpots();
     setIsCreatingMode(false);
+    setIsMapVisible(false);
     setNewSpotLocation(null);
     selectSpot(newSpot);
     setCreatedSpot(newSpot);
@@ -228,12 +236,28 @@ export default function MapPage() {
     if (isCreatingMode) {
       setNewSpotLocation({ lat: spot.lat, lng: spot.lng });
     } else {
+      setMarkerScrollRequest({ spotId: spot.id });
       selectSpot(spot);
     }
   }, [isCreatingMode, selectSpot]);
 
+  const handleCardSelect = useCallback((spot: PhotoSpot) => {
+    setMarkerScrollRequest(null);
+    selectSpot(spot);
+  }, [selectSpot]);
+
+  const handleDetailClose = useCallback(() => {
+    setMarkerScrollRequest(null);
+    selectSpot(null);
+  }, [selectSpot]);
+
+  const handleSocialAuthRequest = useCallback(() => {
+    handleDetailClose();
+    setIsAuthModalOpen(true);
+  }, [handleDetailClose]);
+
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden">
+    <div className="flex flex-col h-screen w-full overflow-hidden">
       <style>{`
         @keyframes map-bounce {
           0% { transform: translateY(0); }
@@ -261,8 +285,20 @@ export default function MapPage() {
         isCreatingMode={isCreatingMode}
       />
 
-      <div className="flex flex-col-reverse md:flex-row flex-1 overflow-hidden">
-        <div className="w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px] bg-gray-50 border-t md:border-t-0 md:border-r border-gray-200 overflow-y-auto">
+      <div className={`flex flex-1 min-h-0 ${isMapVisible ? 'flex-col-reverse md:flex-row' : ''}`}>
+        <main className={`min-h-0 bg-gray-50 overflow-y-auto ${isMapVisible ? 'w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px]' : 'w-full flex-1'}`}>
+          {!isCreatingMode && (
+            <div className="flex justify-end px-4 pt-4">
+              <button
+                type="button"
+                onClick={() => setIsMapVisible(visible => !visible)}
+                aria-pressed={isMapVisible}
+                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              >
+                {isMapVisible ? 'Hide map' : 'Show map'}
+              </button>
+            </div>
+          )}
           {isCreatingMode && user ? (
             <CreateSpotForm
               initialLat={newSpotLocation?.lat}
@@ -294,8 +330,9 @@ export default function MapPage() {
               )}
             </>
           )}
-        </div>
-        <div className="w-full h-1/2 md:h-auto md:w-2/3 flex-grow relative">
+        </main>
+        {isMapVisible && (
+        <div className="w-full h-1/2 min-w-0 md:h-auto md:w-2/3 md:flex-1 relative">
           {isCreatingMode && (
             <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10 bg-blue-600 text-white px-6 py-3 rounded-full shadow-lg font-medium pointer-events-none transition-all text-center">
               {newSpotLocation 
@@ -338,11 +375,17 @@ export default function MapPage() {
             </Map>
           </APIProvider>
         </div>
+        )}
       </div>
 
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
+      />
+      <SpotDetailDialog
+        spot={selectedSpot}
+        onClose={handleDetailClose}
+        onRequestAuth={handleSocialAuthRequest}
       />
     </div>
   );

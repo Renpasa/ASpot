@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { PhotoSpot } from '../types';
-import { copyTextToClipboard } from '../utils/clipboard';
 
 interface Props {
   spots: PhotoSpot[];
@@ -8,6 +7,7 @@ interface Props {
   onSelectSpot: (spot: PhotoSpot) => void;
   hoveredSpotId: number | null;
   onHoverSpot: (spotId: number | null) => void;
+  markerScrollRequest: { spotId: number } | null;
 }
 
 export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpotId, onHoverSpot }: Props) {
@@ -45,22 +45,17 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
         const imageUrl = spot.photo_url || `https://picsum.photos/seed/${spot.id}/600/400`;
 
         return (
-          <div
+          <button
             key={spot.id}
+            type="button"
+            aria-label={spot.title}
             onClick={() => onSelectSpot(spot)}
-            onKeyDown={(e) => {
               if (e.target !== e.currentTarget) return;
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onSelectSpot(spot);
-              }
-            }}
             onMouseEnter={() => onHoverSpot(spot.id)}
             onMouseLeave={() => onHoverSpot(null)}
             onFocus={() => onHoverSpot(spot.id)}
             onBlur={() => onHoverSpot(null)}
-            tabIndex={0}
-            className={`bg-white rounded-lg shadow-md overflow-hidden cursor-pointer transition-all duration-200 border-2 break-inside-avoid inline-block w-full mb-4 ${
+            className={`bg-white rounded-lg shadow-md overflow-hidden cursor-pointer transition-all duration-200 border-2 break-inside-avoid block w-full mb-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
               isSelected
                 ? 'border-blue-500 ring-2 ring-blue-200 transform scale-[1.02]'
                 : isHovered
@@ -70,59 +65,13 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
           >
             <img
               src={imageUrl}
-              alt={spot.title}
-              className="w-full object-cover max-h-60"
+              alt=""
+              className="block w-full h-auto"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = `https://picsum.photos/seed/${spot.id}/600/400`;
               }}
             />
-            <div className="p-4">
-              <h3 className="text-xl font-semibold text-gray-800">{spot.title}</h3>
-
-              <div className="mt-2 space-y-1">
-                {spot.user?.username && (
-                  <p className="text-sm text-gray-500">
-                    <span className="font-medium text-gray-700">By:</span> {spot.user.username}
-                  </p>
-                )}
-
-                {spot.best_time && (
-                  <p className="text-sm text-gray-500">
-                    <span className="font-medium text-gray-700">Best time:</span> {spot.best_time}
-                  </p>
-                )}
-              </div>
-
-              {spot.composition_tips && (
-                <div className="mt-3">
-                  <h4 className="text-sm font-semibold text-gray-700">Composition Tips:</h4>
-                  <p className="text-sm text-gray-600 mt-1">{spot.composition_tips}</p>
-                </div>
-              )}
-
-              <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
-                <a
-                  href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  data-testid={`coords-spot-${spot.id}`}
-                  className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
-                  title="Open in Google Maps"
-                >
-                  {spot.lat.toFixed(4)}, {spot.lng.toFixed(4)}
-                </a>
-                <button
-                  type="button"
-                  data-testid={`share-spot-${spot.id}`}
-                  onClick={(e) => handleCopyLink(e, spot)}
-                  className="text-sm px-2 py-1 rounded border border-blue-500 text-blue-600 hover:bg-blue-50 transition-colors whitespace-nowrap"
-                >
-                  {copyStatus?.id === spot.id ? (copyStatus.ok ? 'Link copied!' : 'Copy failed') : 'Copy link'}
-                </button>
-              </div>
-            </div>
-          </div>
+          </button>
         );
       })}
       </div>

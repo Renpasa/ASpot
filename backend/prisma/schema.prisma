@@ -13,6 +13,8 @@ model User {
   email         String      @unique
   password_hash String
   photoSpots    PhotoSpot[]
+  spotLikes     SpotLike[]
+  comments      Comment[]
 }
 
 model PhotoSpot {
@@ -26,4 +28,31 @@ model PhotoSpot {
   best_time        String?
   composition_tips String? @db.Text
   user             User   @relation(fields: [user_id], references: [id])
+  likes            SpotLike[]
+  comments         Comment[]
+}
+
+model SpotLike {
+  id            Int       @id @default(autoincrement())
+  user_id       Int
+  photo_spot_id Int
+  created_at    DateTime  @default(now())
+  user          User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  photo_spot    PhotoSpot @relation(fields: [photo_spot_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, photo_spot_id])
+  @@index([photo_spot_id])
+}
+
+model Comment {
+  id            Int       @id @default(autoincrement())
+  user_id       Int
+  photo_spot_id Int
+  content       String    @db.VarChar(1000)
+  created_at    DateTime  @default(now())
+  user          User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  photo_spot    PhotoSpot @relation(fields: [photo_spot_id], references: [id], onDelete: Cascade)
+
+  @@index([photo_spot_id, id])
+  @@index([user_id])
 }

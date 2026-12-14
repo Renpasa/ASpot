@@ -19,3 +19,25 @@ export interface CreateSpotPayload {
   best_time?: string;
   composition_tips?: string;
 }
+
+export interface SocialComment {
+  id: number;
+  content: string;
+  created_at: string;
+  author: {
+    id: number;
+    username: string;
+  };
+}
+
+export interface SpotSocial {
+  likeCount: number;
+  likedByMe: boolean;
+  comments: SocialComment[];
+  nextCursor: number | null;
+}
+
+export interface LikeState {
+  liked: boolean;
+  likeCount: number;
+}
