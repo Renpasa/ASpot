@@ -59,7 +59,10 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
               alt=""
               className="block w-full h-auto"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = `https://picsum.photos/seed/${spot.id}/600/400`;
+                const image = e.currentTarget;
+                if (image.dataset.fallbackAttempted === 'true') return;
+                image.dataset.fallbackAttempted = 'true';
+                image.src = `https://picsum.photos/seed/${spot.id}/600/400`;
               }}
             />
           </button>

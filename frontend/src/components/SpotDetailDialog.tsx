@@ -83,7 +83,10 @@ export default function SpotDetailDialog({ spot, onClose, onRequestAuth }: Props
             alt={spot.title}
             className="mx-auto block max-h-[65dvh] max-w-full h-auto w-auto object-contain"
             onError={(e) => {
-              (e.target as HTMLImageElement).src = `https://picsum.photos/seed/${spot.id}/600/400`;
+              const image = e.currentTarget;
+              if (image.dataset.fallbackAttempted === 'true') return;
+              image.dataset.fallbackAttempted = 'true';
+              image.src = `https://picsum.photos/seed/${spot.id}/600/400`;
             }}
           />
         </div>
