@@ -20,6 +20,7 @@ import hashlib
 import hmac
 import json
 import re
+import struct
 import sys
 import time
 import urllib.error
@@ -37,6 +38,15 @@ EXPECTED_FIXTURES = {
     "/core-journey-fixtures/square-500x500.png": (500, 500),
 }
 COMMENT_MAX_PAGE = 20
+VIEWPORT_TAGS = {"desktop": "1440x900", "mobile": "390x844"}
+REQUIRED_WRITE_AUTH_CHECK_IDS = [
+    "auth.missing.like_denied",
+    "auth.expired.like_denied",
+    "auth.missing.unlike_denied",
+    "auth.expired.unlike_denied",
+    "auth.missing.comment_denied",
+    "auth.expired.comment_denied",
+]
 
 
 class JourneyError(Exception):
@@ -47,6 +57,8 @@ class Evidence:
     def __init__(self, path: Path):
         self.path = path
         self.checks: list[dict] = []
+        self.screenshots: list[dict] = []
+        self.browser_summary: dict | None = None
 
     def add(self, check_id: str, ok: bool, detail=None) -> bool:
         item = {"id": check_id, "ok": bool(ok)}
@@ -65,7 +77,32 @@ class Evidence:
     def failed(self) -> list[dict]:
         return [c for c in self.checks if not c["ok"]]
 
+    def add_screenshot(self, *, state: str, viewport: str, path: Path, full_page: bool, check_ids: list[str], extra: dict | None = None) -> None:
+        width, height = png_dimensions(path)
+        entry = {
+            "state": state,
+            "viewport": viewport,
+            "path": str(path.resolve()),
+            "file": path.name,
+            "width": width,
+            "height": height,
+            "fullPage": bool(full_page),
+            "checkIds": list(check_ids),
+        }
+        if extra:
+            entry.update(extra)
+        self.screenshots.append(entry)
+
     def write(self, meta: dict) -> None:
+        required_write_auth = []
+        for check in self.checks:
+            if check["id"].startswith(("auth.missing.", "auth.expired.")):
+                detail = check.get("detail") if isinstance(check.get("detail"), dict) else {}
+                required_write_auth.append({
+                    "id": check["id"],
+                    "ok": check["ok"],
+                    "status": detail.get("status"),
+                })
         payload = {
             "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "meta": meta,
@@ -75,8 +112,20 @@ class Evidence:
                 "failed": len(self.failed),
             },
             "checks": self.checks,
+            "screenshots": self.screenshots,
+            "requiredWriteAuth": required_write_auth,
         }
+        if self.browser_summary is not None:
+            payload["browser"] = self.browser_summary
         self.path.write_text(json.dumps(payload, indent=2, default=str) + "\n")
+
+
+def png_dimensions(path: Path) -> tuple[int, int]:
+    with path.open("rb") as stream:
+        header = stream.read(24)
+    if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        raise JourneyError(f"invalid PNG capture: {path}")
+    return struct.unpack(">II", header[16:24])
 
 
 def http_json(method: str, url: str, token: str | None = None, body=None, timeout: float = 10.0):
@@ -127,7 +176,9 @@ class Journey:
         self.api_url = args.api_url.rstrip("/")
         self.origin = self.base_url
         self.api_origin = self.api_url.rsplit("/api", 1)[0]
+        self.evidence_dir = Path(args.evidence_dir)
         self.counters = {"picsum": [], "broken_original": [], "blocked_external": [], "console_errors": [], "page_errors": [], "request_failures": []}
+        self.totals = {"picsum": [], "broken_original": [], "blocked_external": []}
         self.spots: list[dict] = []
         self.landscape_id = None
         self.broken_id = None
@@ -167,10 +218,12 @@ class Journey:
             url = request.url
             if url.startswith("https://picsum.photos/"):
                 self.counters["picsum"].append(url)
+                self.totals["picsum"].append(url)
                 route.fulfill(status=404, content_type="text/plain", headers={"cache-control": "no-store"}, body="blocked fallback")
                 return
             if url.startswith("http://127.0.0.1:59087/"):
                 self.counters["broken_original"].append(url)
+                self.totals["broken_original"].append(url)
                 route.fulfill(status=404, content_type="text/plain", headers={"cache-control": "no-store"}, body="broken source")
                 return
             allowed = (
@@ -185,6 +238,7 @@ class Journey:
                 route.continue_()
                 return
             self.counters["blocked_external"].append(url)
+            self.totals["blocked_external"].append(url)
             route.abort("blockedbyclient")
 
         context.route("**/*", handle)
@@ -206,6 +260,18 @@ class Journey:
     def reset_counters(self) -> None:
         for key in ("picsum", "broken_original", "blocked_external"):
             self.counters[key].clear()
+
+    def capture(self, page, stem: str, full_page: bool, *, state: str, viewport: str, check_ids: list[str], extra: dict | None = None) -> None:
+        path = self.evidence_dir / evidence_filename(stem, self.args.evidence_suffix, "png")
+        page.screenshot(path=str(path), full_page=full_page)
+        self.evidence.add_screenshot(
+            state=state,
+            viewport=viewport,
+            path=path,
+            full_page=full_page,
+            check_ids=check_ids,
+            extra=extra,
+        )
 
     # ---------- waits ----------
     def wait_for_feed(self, page) -> None:
@@ -506,6 +572,94 @@ class Journey:
             before_back > 100 and abs(after_back - before_back) <= 2 and "spot=" not in url,
             {"before": before_back, "after": after_back, "url": url},
         )
+        self.capture(
+            page,
+            f"{prefix}-feed-back-{VIEWPORT_TAGS[prefix]}",
+            False,
+            state="feed-after-back",
+            viewport=prefix,
+            check_ids=[
+                f"{prefix}.scroll.prepared",
+                f"{prefix}.scroll.close_preserves_position",
+                f"{prefix}.scroll.back_preserves_position",
+            ],
+            extra={"scrollTop": after_back},
+        )
+
+    def guest_auth_gate(self, page, prefix: str) -> None:
+        token = page.evaluate("localStorage.getItem('token')")
+        self.evidence.require(f"{prefix}.guest.no_token", token is None, {"tokenPresent": token is not None})
+        self.open_detail(page, "Core Journey Landscape")
+        controls = page.evaluate("""() => {
+            const d = document.querySelector('dialog[open]');
+            const buttons = d ? [...d.querySelectorAll('button')].map(b => (b.textContent || '').trim()) : [];
+            return {
+                buttons,
+                hasTextarea: !!(d && d.querySelector('textarea#spot-comment')),
+                hasLike: buttons.includes('Like'),
+                hasCommentGate: buttons.includes('Log in / register to comment'),
+            };
+        }""")
+        self.evidence.require(
+            f"{prefix}.guest.detail_gate_controls",
+            controls["hasLike"] and controls["hasCommentGate"] and not controls["hasTextarea"],
+            {"buttons": controls["buttons"], "hasTextarea": controls["hasTextarea"]},
+        )
+
+        page.locator('dialog[open] button').filter(has_text=re.compile(r"^Like$")).click()
+        heading = page.get_by_role("heading", name="Login to Aesthetic Spot")
+        heading.wait_for(state="visible", timeout=5000)
+        page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=5000)
+        gate_state = {
+            "dialogOpen": page.locator("dialog[open]").count(),
+            "emailInputs": page.locator('input[type="email"]').count(),
+            "passwordInputs": page.locator('input[type="password"]').count(),
+            "signInButtons": page.get_by_role("button", name="Sign In").count(),
+        }
+        self.evidence.require(
+            f"{prefix}.guest.auth_gate_after_like",
+            gate_state["dialogOpen"] == 0
+            and gate_state["emailInputs"] == 1
+            and gate_state["passwordInputs"] == 1
+            and gate_state["signInButtons"] == 1,
+            gate_state,
+        )
+        self.capture(
+            page,
+            f"{prefix}-guest-auth-gate-{VIEWPORT_TAGS[prefix]}",
+            False,
+            state="guest-auth-gate",
+            viewport=prefix,
+            check_ids=[
+                f"{prefix}.guest.no_token",
+                f"{prefix}.guest.detail_gate_controls",
+                f"{prefix}.guest.auth_gate_after_like",
+                f"{prefix}.guest.auth_gate_after_comment",
+                *REQUIRED_WRITE_AUTH_CHECK_IDS,
+            ],
+            extra={"requiredWriteAuthCheckIds": REQUIRED_WRITE_AUTH_CHECK_IDS},
+        )
+        page.keyboard.press("Escape")
+        heading.wait_for(state="hidden", timeout=5000)
+
+        self.open_detail(page, "Core Journey Landscape")
+        page.locator('dialog[open] button', has_text="Log in / register to comment").click()
+        heading.wait_for(state="visible", timeout=5000)
+        page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=5000)
+        comment_gate_state = {
+            "dialogOpen": page.locator("dialog[open]").count(),
+            "emailInputs": page.locator('input[type="email"]').count(),
+            "signInButtons": page.get_by_role("button", name="Sign In").count(),
+        }
+        self.evidence.require(
+            f"{prefix}.guest.auth_gate_after_comment",
+            comment_gate_state["dialogOpen"] == 0
+            and comment_gate_state["emailInputs"] == 1
+            and comment_gate_state["signInButtons"] == 1,
+            comment_gate_state,
+        )
+        page.keyboard.press("Escape")
+        heading.wait_for(state="hidden", timeout=5000)
 
     def login(self, page) -> None:
         page.get_by_role("button", name="Login / Register").click()
@@ -517,6 +671,17 @@ class Journey:
         self.evidence.require("auth.ui_login", bool(token), {"tokenPresent": bool(token)})
         self.token = token
         self.evidence.add("viewer.login_ok", True)
+
+    def logout(self, page) -> None:
+        token_before = page.evaluate("localStorage.getItem('token')")
+        page.get_by_role("button", name="Logout").click()
+        page.get_by_role("button", name="Login / Register").wait_for(timeout=5000)
+        token_after = page.evaluate("localStorage.getItem('token')")
+        self.evidence.require(
+            "auth.ui_logout",
+            bool(token_before) and token_after is None,
+            {"tokenBefore": bool(token_before), "tokenAfter": bool(token_after)},
+        )
 
     def comment_contents(self, page):
         return page.evaluate("""() => {
@@ -742,6 +907,28 @@ class Journey:
             and len(self.counters["broken_original"]) == before_original + 1,
             {"picsumAfterWait": self.counters["picsum"][before_picsum:]},
         )
+        self.capture(
+            page,
+            f"{prefix}-fallback-{VIEWPORT_TAGS[prefix]}",
+            False,
+            state="fallback",
+            viewport=prefix,
+            check_ids=[
+                f"{prefix}.detail_fallback.single_attempt_per_image",
+                f"{prefix}.detail_fallback.no_retry_loop",
+                f"{prefix}.fallback.single_attempt_per_image",
+                f"{prefix}.fallback.no_retry_loop",
+                f"{prefix}.fallback.no_external_network",
+            ],
+            extra={
+                "fallbackRequests": {
+                    "picsum": list(self.counters["picsum"]),
+                    "brokenOriginal": list(self.counters["broken_original"]),
+                    "detailPicsumDelta": list(picsum_delta),
+                    "detailBrokenOriginalDelta": list(original_delta),
+                },
+            },
+        )
         page.get_by_role("button", name="Back to photos").click()
         page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=5000)
 
@@ -785,14 +972,7 @@ class Journey:
     # ---------- top-level ----------
     def run(self) -> None:
         self.load_spots()
-        evidence_dir = Path(self.args.evidence_dir)
-        evidence_dir.mkdir(parents=True, exist_ok=True)
-
-        def shot(stem: str, full_page: bool) -> None:
-            page.screenshot(
-                path=str(evidence_dir / evidence_filename(stem, self.args.evidence_suffix, "png")),
-                full_page=full_page,
-            )
+        self.evidence_dir.mkdir(parents=True, exist_ok=True)
 
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
@@ -815,25 +995,70 @@ class Journey:
                 page.goto(self.base_url + "/", wait_until="domcontentloaded")
                 self.wait_for_feed(page)
                 self.feed_checks(page, "desktop")
-                shot("desktop-feed-1440x900", True)
+                self.capture(
+                    page,
+                    "desktop-feed-1440x900",
+                    True,
+                    state="feed",
+                    viewport="desktop",
+                    check_ids=[
+                        "desktop.feed.card_count",
+                        "desktop.feed.photo_only",
+                        "desktop.feed.scrollable",
+                        *[f"desktop.feed.ratio_nocrop{src}" for src in EXPECTED_FIXTURES],
+                    ],
+                )
                 self.fallback_checks(page, "desktop")
 
                 self.scroll_roundtrip(page, "desktop")
+                self.guest_auth_gate(page, "desktop")
 
                 self.login(page)
                 self.open_detail(page, "Core Journey Landscape")
                 self.detail_checks(page, "desktop", signed_in=True)
-                shot("desktop-detail-1440x900", False)
+                self.capture(
+                    page,
+                    "desktop-detail-1440x900",
+                    False,
+                    state="detail",
+                    viewport="desktop",
+                    check_ids=[
+                        "desktop.detail.author_and_shoot_metadata",
+                        "desktop.detail.no_overflow",
+                        "desktop.detail.image_intrinsic",
+                        "desktop.detail.title_legible_and_clear_of_controls",
+                        "desktop.detail.controls_visible",
+                        "desktop.detail.share_copies_spot_link",
+                    ],
+                )
                 self.share_check(page, "desktop")
                 self.social_flow(page, "desktop", mode="persist")
                 social_section = page.locator('dialog[open] section[aria-labelledby="social-panel-title"]')
                 social_section.scroll_into_view_if_needed()
-                shot("desktop-comments-1440x900", False)
+                self.capture(
+                    page,
+                    "desktop-comments-1440x900",
+                    False,
+                    state="comments",
+                    viewport="desktop",
+                    check_ids=[
+                        "desktop.social.api_page1",
+                        "desktop.social.multi_page_seed",
+                        "desktop.social.api_page2",
+                        "desktop.social.seed_has_second_page",
+                        "desktop.social.ui_first_page_matches",
+                        "desktop.social.load_more_visible",
+                        "desktop.social.load_more_appends_no_loss_no_duplicates",
+                        "desktop.social.like_saved",
+                        "desktop.social.comment_posted_visible",
+                    ],
+                )
                 page.get_by_role("button", name="Back to photos").click()
                 page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=5000)
                 self.detail_fallback_check(page, "desktop")
 
                 self.auth_checks()
+                self.logout(page)
 
                 # ---------- mobile ----------
                 self.reset_counters()
@@ -841,18 +1066,63 @@ class Journey:
                 page.reload(wait_until="domcontentloaded")
                 self.wait_for_feed(page)
                 self.feed_checks(page, "mobile")
-                shot("mobile-feed-390x844", True)
+                self.capture(
+                    page,
+                    "mobile-feed-390x844",
+                    True,
+                    state="feed",
+                    viewport="mobile",
+                    check_ids=[
+                        "mobile.feed.card_count",
+                        "mobile.feed.photo_only",
+                        "mobile.feed.scrollable",
+                        *[f"mobile.feed.ratio_nocrop{src}" for src in EXPECTED_FIXTURES],
+                    ],
+                )
                 self.fallback_checks(page, "mobile")
 
                 self.scroll_roundtrip(page, "mobile")
+                self.guest_auth_gate(page, "mobile")
+                self.login(page)
                 self.open_detail(page, "Core Journey Landscape")
                 self.detail_checks(page, "mobile", signed_in=True)
-                shot("mobile-detail-390x844", False)
+                self.capture(
+                    page,
+                    "mobile-detail-390x844",
+                    False,
+                    state="detail",
+                    viewport="mobile",
+                    check_ids=[
+                        "mobile.detail.author_and_shoot_metadata",
+                        "mobile.detail.no_overflow",
+                        "mobile.detail.image_intrinsic",
+                        "mobile.detail.title_legible_and_clear_of_controls",
+                        "mobile.detail.controls_visible",
+                        "mobile.detail.share_copies_spot_link",
+                    ],
+                )
                 self.share_check(page, "mobile")
                 self.social_flow(page, "mobile", mode="operable")
                 social_section = page.locator('dialog[open] section[aria-labelledby="social-panel-title"]')
                 social_section.scroll_into_view_if_needed()
-                shot("mobile-comments-390x844", False)
+                self.capture(
+                    page,
+                    "mobile-comments-390x844",
+                    False,
+                    state="comments",
+                    viewport="mobile",
+                    check_ids=[
+                        "mobile.social.api_page1",
+                        "mobile.social.multi_page_seed",
+                        "mobile.social.api_page2",
+                        "mobile.social.seed_has_second_page",
+                        "mobile.social.ui_first_page_matches",
+                        "mobile.social.load_more_visible",
+                        "mobile.social.load_more_appends_no_loss_no_duplicates",
+                        "mobile.social.like_operable",
+                        "mobile.social.comment_posted_visible",
+                    ],
+                )
                 page.get_by_role("button", name="Back to photos").click()
                 page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=5000)
                 self.detail_fallback_check(page, "mobile")
@@ -876,14 +1146,22 @@ class Journey:
                     {"consoleErrors": self.counters["console_errors"][:8], "unexpected": unexpected_console[:5]},
                 )
             finally:
-                (evidence_dir / evidence_filename("browser", self.args.evidence_suffix, "log")).write_text(json.dumps({
+                browser_summary = {
                     "consoleErrors": self.counters["console_errors"],
                     "pageErrors": self.counters["page_errors"],
                     "requestFailures": self.counters["request_failures"],
-                    "blockedExternal": self.counters["blocked_external"],
-                    "picsumRequests": self.counters["picsum"],
-                    "brokenOriginalRequests": self.counters["broken_original"],
-                }, indent=2) + "\n")
+                    "blockedExternal": list(self.totals["blocked_external"]),
+                    "picsumRequests": list(self.totals["picsum"]),
+                    "brokenOriginalRequests": list(self.totals["broken_original"]),
+                    "fallbackRequestCounts": {
+                        "picsum": len(self.totals["picsum"]),
+                        "brokenOriginal": len(self.totals["broken_original"]),
+                    },
+                }
+                self.evidence.browser_summary = browser_summary
+                (self.evidence_dir / evidence_filename("browser", self.args.evidence_suffix, "log")).write_text(
+                    json.dumps(browser_summary, indent=2) + "\n"
+                )
                 context.close()
                 browser.close()
 
