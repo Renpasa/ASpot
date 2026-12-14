@@ -13,14 +13,46 @@
 #   4. seeds the deterministic journey fixtures.
 #
 # The disposable public schema is dropped first so repeated runs start clean.
-# Requires DATABASE_URL and the backend dependencies. Run from backend/:
-#   DATABASE_URL=postgresql://... ./prisma/core-journey-db.sh
+# Requires an explicit disposable opt-in, a loopback DATABASE_URL whose
+# database is exactly `aspot_journey`, and the backend dependencies. Refuses
+# anything else before creating files or invoking Prisma. Run from backend/:
+#   ASPOT_CORE_JOURNEY_DISPOSABLE=1 \
+#     DATABASE_URL=postgresql://user:pass@127.0.0.1:5432/aspot_journey \
+#     ./prisma/core-journey-db.sh
+#
+# Validate a target only (no temp files, no connection):
+#   ASPOT_CORE_JOURNEY_DISPOSABLE=1 DATABASE_URL=... ./prisma/core-journey-db.sh --check
 
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+cd "$script_dir/.."
 
-: "${DATABASE_URL:?DATABASE_URL must point at the disposable journey database}"
+# shellcheck source=prisma/core-journey-db-guard.sh
+. "$script_dir/core-journey-db-guard.sh"
+
+check_only=0
+if (( $# > 1 )); then
+  echo "usage: $0 [--check]" >&2
+  exit 2
+fi
+case "${1:-}" in
+  '') ;;
+  --check) check_only=1 ;;
+  *)
+    echo "usage: $0 [--check]" >&2
+    exit 2
+    ;;
+esac
+
+if ! core_journey_db_validate; then
+  exit 1
+fi
+
+if (( check_only )); then
+  echo '== disposable database target validated (--check: no connection opened) =='
+  exit 0
+fi
 
 tmp_schema="$(mktemp "${TMPDIR:-/tmp}/aspot-core-journey-baseline.XXXXXX.prisma")"
 trap 'rm -f "$tmp_schema"' EXIT
