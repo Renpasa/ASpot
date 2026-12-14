@@ -169,6 +169,7 @@ export default function MapPage() {
         lng: e.detail.latLng.lng,
       });
     } else {
+      setMarkerScrollRequest(null);
       selectSpot(null);
     }
   }, [isCreatingMode, selectSpot]);
@@ -311,22 +312,14 @@ export default function MapPage() {
               {loading && <div className="p-8 text-center text-gray-500">Loading spots...</div>}
               {error && <div className="p-8 text-center text-red-500">{error}</div>}
               {!loading && !error && (
-                <>
-                  {selectedSpot && (
-                    <SpotDetailPanel
-                      key={selectedSpot.id}
-                      spot={selectedSpot}
-                      onClear={() => selectSpot(null)}
-                    />
-                  )}
-                  <SpotList
-                    spots={spots}
-                    selectedSpot={selectedSpot}
-                    onSelectSpot={selectSpot}
-                    hoveredSpotId={hoveredSpotId}
-                    onHoverSpot={setHoveredSpotId}
-                  />
-                </>
+                <SpotList
+                  spots={spots}
+                  selectedSpot={selectedSpot}
+                  onSelectSpot={handleCardSelect}
+                  hoveredSpotId={hoveredSpotId}
+                  onHoverSpot={setHoveredSpotId}
+                  markerScrollRequest={markerScrollRequest}
+                />
               )}
             </>
           )}

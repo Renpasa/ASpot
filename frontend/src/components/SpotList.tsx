@@ -10,25 +10,16 @@ interface Props {
   markerScrollRequest: { spotId: number } | null;
 }
 
-export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpotId, onHoverSpot }: Props) {
-  const [copyStatus, setCopyStatus] = useState<{ id: number; ok: boolean } | null>(null);
-  const copyTimeoutRef = useRef<number | undefined>(undefined);
+export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpotId, onHoverSpot, markerScrollRequest }: Props) {
+  const cardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   useEffect(() => {
-    return () => clearTimeout(copyTimeoutRef.current);
-  }, []);
-
-  const handleCopyLink = async (e: React.MouseEvent, spot: PhotoSpot) => {
-    e.stopPropagation();
-    // Selection pushes ?spot=<id> onto the URL synchronously, so reading
-    // window.location.href right after gives the shareable deep link.
-    onSelectSpot(spot);
-    const ok = await copyTextToClipboard(window.location.href);
-    setCopyStatus({ id: spot.id, ok });
-    clearTimeout(copyTimeoutRef.current);
-    copyTimeoutRef.current = window.setTimeout(() => setCopyStatus(null), 2000);
-  };
-
+    if (!markerScrollRequest) return;
+    cardRefs.current[markerScrollRequest.spotId]?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+    });
+  }, [markerScrollRequest]);
   if (spots.length === 0) {
     return <div className="p-8 text-center text-gray-500">No photo spots available yet.</div>;
   }
@@ -49,8 +40,8 @@ export default function SpotList({ spots, selectedSpot, onSelectSpot, hoveredSpo
             key={spot.id}
             type="button"
             aria-label={spot.title}
+            ref={el => { cardRefs.current[spot.id] = el; }}
             onClick={() => onSelectSpot(spot)}
-              if (e.target !== e.currentTarget) return;
             onMouseEnter={() => onHoverSpot(spot.id)}
             onMouseLeave={() => onHoverSpot(null)}
             onFocus={() => onHoverSpot(spot.id)}
