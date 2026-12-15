@@ -26,29 +26,13 @@ Base URL defaults to `http://localhost:3000/api` (override with `VITE_API_BASE_U
 
 ## Local development
 
-Prerequisites: Node.js 20, `pnpm` 10, PostgreSQL (or Docker).
+See the [local operator guide](docs/local-operator.md) for a copy-pasteable, synthetic local flow that uses the real backend (`backend/src/server.ts` via `pnpm dev`) and Vite frontend (`pnpm dev`): it starts a no-volume loopback-only disposable Postgres container (384 MiB / 1 CPU), runs the guarded migration + seed script against the disposable `aspot_journey` database, walks through UI login → feed → photo detail → Like/Comment → reload, and covers cleanup.
 
-Backend:
+Prerequisites: Node.js 20, `pnpm` 10, and Docker for the disposable Postgres container. No Google Maps API key or map service is needed for the feed/photo/social journey; the map is hidden by default and `VITE_API_BASE_URL` defaults to `http://localhost:3000/api`.
 
-```sh
-cd backend
-cp .env.example .env   # fill in DATABASE_URL, JWT_SECRET, GOOGLE_MAPS_API_KEY
-pnpm install
-npx prisma generate
-npx prisma migrate dev # or `npx prisma db push` for a quick start
-pnpm dev
-```
+Do **not** run `prisma migrate dev`, `prisma db push`, or the guarded reset script against the existing Compose database (`aesthetic_spot` / volume `pgdata`) or any retained database. `backend/prisma/core-journey-db.sh` drops and recreates its `public` schema, so use it only for the explicitly disposable loopback `aspot_journey` database; the guard requires `ASPOT_CORE_JOURNEY_DISPOSABLE=1`, a loopback URL, and that exact database name.
 
-Frontend:
-
-```sh
-cd frontend
-cp .env.example .env   # fill in VITE_GOOGLE_MAPS_API_KEY
-pnpm install
-pnpm dev
-```
-
-Or start Postgres via `docker-compose up -d` from the repo root.
+Backend environment variables for the local flow are `DATABASE_URL`, `JWT_SECRET`, and optional `PORT` (default `3000`); the frontend needs no `.env` when the backend runs on `localhost:3000`.
 
 ## Checks
 
