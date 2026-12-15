@@ -26,7 +26,7 @@ docker run --rm -d \
   -e POSTGRES_USER=journey \
   -e POSTGRES_PASSWORD=journey_local_synthetic \
   -e POSTGRES_DB=aspot_journey \
-  postgres:15-alpine
+  postgres:16-alpine
 ```
 
 Wait until it accepts connections:
