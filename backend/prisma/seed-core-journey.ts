@@ -9,9 +9,74 @@ import bcrypt from 'bcryptjs';
  * recreates fixed fixture data: two users, landscape/portrait/square photos,
  * one deliberately broken source, filler photos that make the feed scrollable,
  * and 25 comments (more than one page) on the landscape photo.
+ *
+ * Direct invocation is guarded like `core-journey-db.sh`: it requires
+ * ASPOT_CORE_JOURNEY_DISPOSABLE=1 and a loopback PostgreSQL DATABASE_URL whose
+ * database is exactly `aspot_journey`, checked before any Prisma client is
+ * created.
  */
 
-const prisma = new PrismaClient();
+// Mirror prisma/core-journey-db-guard.sh: refuse every other target.
+const TARGET_REFUSAL_PREFIX = 'error: refusing to reset the database: ';
+const DATABASE_URL_PATTERN =
+  /^postgres(?:ql)?:\/\/(?:[^@/]*@)?(\[[^\]]+\]|[^:/?#@]+)(?::[0-9]+)?\/([^/?#]+)(?:\?([^#]*))?$/;
+const LOOPBACK_HOSTS: Record<string, true> = {
+  '127.0.0.1': true,
+  localhost: true,
+  '[::1]': true,
+};
+const ALLOWED_QUERY_PARAMETERS: Record<string, true> = {
+  schema: true,
+  connection_limit: true,
+  connect_timeout: true,
+  pool_timeout: true,
+  socket_timeout: true,
+  sslmode: true,
+  pgbouncer: true,
+  statement_cache_size: true,
+};
+
+function refuseDatabaseTarget(reason: string): never {
+  throw new Error(`${TARGET_REFUSAL_PREFIX}${reason}`);
+}
+
+export function assertCoreJourneyDatabaseTarget(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.ASPOT_CORE_JOURNEY_DISPOSABLE !== '1') {
+    refuseDatabaseTarget('set ASPOT_CORE_JOURNEY_DISPOSABLE=1 to confirm a disposable target');
+  }
+
+  const url = env.DATABASE_URL ?? '';
+  if (url === '') {
+    refuseDatabaseTarget('DATABASE_URL is not set');
+  }
+
+  if (/[\s\u0000-\u001f\u007f]/.test(url)) {
+    refuseDatabaseTarget('DATABASE_URL is not a valid PostgreSQL URL');
+  }
+
+  const match = DATABASE_URL_PATTERN.exec(url);
+  if (!match) {
+    refuseDatabaseTarget('DATABASE_URL is not a valid PostgreSQL URL');
+  }
+
+  const [, host, database, query] = match;
+  if (!Object.prototype.hasOwnProperty.call(LOOPBACK_HOSTS, host)) {
+    refuseDatabaseTarget('DATABASE_URL host must be loopback (127.0.0.1, localhost, or [::1])');
+  }
+
+  if (database !== 'aspot_journey') {
+    refuseDatabaseTarget('DATABASE_URL database must be exactly "aspot_journey"');
+  }
+
+  if (query) {
+    for (const pair of query.split('&')) {
+      const name = pair.split('=', 1)[0];
+      if (!Object.prototype.hasOwnProperty.call(ALLOWED_QUERY_PARAMETERS, name)) {
+        refuseDatabaseTarget('DATABASE_URL query parameters may not change the connection target');
+      }
+    }
+  }
+}
 
 const OWNER = {
   username: 'journey_owner',
@@ -36,7 +101,7 @@ const BROKEN_PHOTO_URL = 'http://127.0.0.1:59087/broken-source.png';
 const FILLER_COUNT = 36;
 const COMMENT_COUNT = 25;
 
-async function main() {
+async function seedCoreJourney(prisma: PrismaClient): Promise<void> {
   const passwordHash = await bcrypt.hash(OWNER.password, 10);
 
   await prisma.$executeRawUnsafe(
@@ -128,11 +193,22 @@ async function main() {
   }, null, 2));
 }
 
-main()
-  .catch((error) => {
+export async function runCoreJourneySeed(
+  env: NodeJS.ProcessEnv = process.env,
+  createPrisma: () => PrismaClient = () => new PrismaClient(),
+): Promise<void> {
+  assertCoreJourneyDatabaseTarget(env);
+  const prisma = createPrisma();
+  try {
+    await seedCoreJourney(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+if (require.main === module) {
+  runCoreJourneySeed().catch((error) => {
     console.error(error);
     process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });
+}
