@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # No-database regression test for the disposable core-journey database guard.
 #
-# Proves backend/prisma/core-journey-db.sh refuses a missing opt-in,
-# malformed/non-loopback URLs, and a wrong database name *before* it creates a
-# temporary schema or invokes pnpm/Prisma, and that --check accepts every
+# Proves backend/prisma/core-journey-db.sh, core-journey-db-compat.sh, and
+# core-journey-db-proof.sh refuse a missing opt-in, malformed/non-loopback URLs,
+# and a wrong database name *before* they create a temporary directory or invoke
+# pnpm/Prisma, and that --check accepts every
 # allowed loopback target without opening a database connection.
 #
 # pnpm is shadowed by a recording stub, so an unexpected invocation fails the
@@ -18,7 +19,6 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-db_script="$script_dir/core-journey-db.sh"
 secret='guard-test-secret-do-not-print'
 
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/aspot-db-guard-test.XXXXXX")"
@@ -135,49 +135,57 @@ assert_check_ok() {
   pass "$desc"
 }
 
-loopback_url="postgresql://journey:$secret@127.0.0.1:5432/aspot_journey"
+assert_guard_suite() {
+  local db_script="$1"
+  local label="$2"
+  local loopback_url="postgresql://journey:$secret@127.0.0.1:5432/aspot_journey"
 
-# --- Refusals: each must happen before temp-file creation or Prisma ---
-assert_blocked 'missing opt-in is refused' 'ASPOT_CORE_JOURNEY_DISPOSABLE=1' \
-  DATABASE_URL="$loopback_url" bash "$db_script"
+  # --- Refusals: each must happen before temp-file creation or Prisma ---
+  assert_blocked "$label: missing opt-in is refused" 'ASPOT_CORE_JOURNEY_DISPOSABLE=1' \
+    DATABASE_URL="$loopback_url" bash "$db_script"
 
-assert_blocked 'opt-in other than 1 is refused' 'ASPOT_CORE_JOURNEY_DISPOSABLE=1' \
-  DATABASE_URL="$loopback_url" ASPOT_CORE_JOURNEY_DISPOSABLE=true bash "$db_script"
+  assert_blocked "$label: opt-in other than 1 is refused" 'ASPOT_CORE_JOURNEY_DISPOSABLE=1' \
+    DATABASE_URL="$loopback_url" ASPOT_CORE_JOURNEY_DISPOSABLE=true bash "$db_script"
 
-assert_blocked 'missing DATABASE_URL is refused' 'DATABASE_URL' \
-  ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
+  assert_blocked "$label: missing DATABASE_URL is refused" 'DATABASE_URL' \
+    ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
 
-assert_blocked 'malformed URL is refused' 'PostgreSQL URL' \
-  DATABASE_URL='not-a-postgres-url' ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
+  assert_blocked "$label: malformed URL is refused" 'PostgreSQL URL' \
+    DATABASE_URL='not-a-postgres-url' ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
 
-assert_blocked 'non-PostgreSQL scheme is refused' 'PostgreSQL URL' \
-  DATABASE_URL="mysql://journey:$secret@127.0.0.1:3306/aspot_journey" \
-  ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
+  assert_blocked "$label: non-PostgreSQL scheme is refused" 'PostgreSQL URL' \
+    DATABASE_URL="mysql://journey:$secret@127.0.0.1:3306/aspot_journey" \
+    ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
 
-assert_blocked 'non-loopback host is refused' 'loopback' \
-  DATABASE_URL="postgresql://journey:$secret@db.invalid:5432/aspot_journey" \
-  ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
+  assert_blocked "$label: non-loopback host is refused" 'loopback' \
+    DATABASE_URL="postgresql://journey:$secret@db.invalid:5432/aspot_journey" \
+    ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
 
-assert_blocked 'wrong database name is refused' 'aspot_journey' \
-  DATABASE_URL="postgresql://journey:$secret@127.0.0.1:5432/aesthetic_spot" \
-  ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
+  assert_blocked "$label: wrong database name is refused" 'aspot_journey' \
+    DATABASE_URL="postgresql://journey:$secret@127.0.0.1:5432/aesthetic_spot" \
+    ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
 
-assert_blocked 'database name with suffix is refused' 'aspot_journey' \
-  DATABASE_URL="postgresql://journey:$secret@127.0.0.1:5432/aspot_journey_shadow" \
-  ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
+  assert_blocked "$label: database name with suffix is refused" 'aspot_journey' \
+    DATABASE_URL="postgresql://journey:$secret@127.0.0.1:5432/aspot_journey_shadow" \
+    ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
 
-assert_blocked 'query parameter host override is refused' 'query' \
-  DATABASE_URL="postgresql://journey:$secret@127.0.0.1:5432/aspot_journey?host=db.invalid" \
-  ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
+  assert_blocked "$label: query parameter host override is refused" 'query' \
+    DATABASE_URL="postgresql://journey:$secret@127.0.0.1:5432/aspot_journey?host=db.invalid" \
+    ASPOT_CORE_JOURNEY_DISPOSABLE=1 bash "$db_script"
 
-# --- Valid loopback targets: --check validates without connecting ---
-assert_check_ok '127.0.0.1 target validates in check mode' "$loopback_url"
-assert_check_ok 'localhost target validates in check mode' \
-  "postgresql://journey:$secret@localhost:5432/aspot_journey"
-assert_check_ok 'IPv6 loopback target validates in check mode' \
-  "postgres://journey:$secret@[::1]:5432/aspot_journey"
-assert_check_ok 'allowed Prisma query parameters validate in check mode' \
-  "postgresql://journey:$secret@127.0.0.1:5432/aspot_journey?schema=public&connection_limit=1"
+  # --- Valid loopback targets: --check validates without connecting ---
+  assert_check_ok "$label: 127.0.0.1 target validates in check mode" "$loopback_url"
+  assert_check_ok "$label: localhost target validates in check mode" \
+    "postgresql://journey:$secret@localhost:5432/aspot_journey"
+  assert_check_ok "$label: IPv6 loopback target validates in check mode" \
+    "postgres://journey:$secret@[::1]:5432/aspot_journey"
+  assert_check_ok "$label: allowed Prisma query parameters validate in check mode" \
+    "postgresql://journey:$secret@127.0.0.1:5432/aspot_journey?schema=public&connection_limit=1"
+}
+
+assert_guard_suite "$script_dir/core-journey-db.sh" 'core-journey-db.sh'
+assert_guard_suite "$script_dir/core-journey-db-compat.sh" 'core-journey-db-compat.sh'
+assert_guard_suite "$script_dir/core-journey-db-proof.sh" 'core-journey-db-proof.sh'
 
 printf '\n%d checks, %d failure(s)\n' "$checks" "$failures"
 if ((failures > 0)); then

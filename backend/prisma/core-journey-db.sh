@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Rebuild a disposable database for the deterministic core-journey harness.
 #
-# The repository has no baseline migration for the pre-social schema (User and
-# PhotoSpot predate `20261213120000_add_spot_social`). `prisma migrate deploy`
-# therefore cannot build the schema from an empty database without fabricated
-# `_prisma_migrations` history. This script keeps that honest:
+# The committed migrations form a clean-install chain:
+# `20261213000000_init_pre_social` creates the pre-social User/PhotoSpot schema
+# derived from commit 475dbf5, then `20261213120000_add_spot_social` adds the
+# social tables and foreign keys. This script:
 #
-#   1. pushes the pre-social baseline (User/PhotoSpot) from a temporary schema
-#      copy, matching the preserved base schema;
-#   2. applies the committed social migration SQL verbatim;
+#   1. resets the disposable public schema so repeated runs start clean;
+#   2. applies the committed migration chain with `prisma migrate deploy`;
 #   3. proves the resulting database matches prisma/schema.prisma;
 #   4. seeds the deterministic journey fixtures.
 #
-# The disposable public schema is dropped first so repeated runs start clean.
+# Historical pre-social databases are handled separately by
+# `prisma/core-journey-db-compat.sh`, which never applies the clean-install
+# baseline over pre-existing tables.
 # Requires an explicit disposable opt-in, a loopback DATABASE_URL whose
 # database is exactly `aspot_journey`, and the backend dependencies. Refuses
 # anything else before creating files or invoking Prisma. Run from backend/:
@@ -54,59 +55,23 @@ if (( check_only )); then
   exit 0
 fi
 
-tmp_schema="$(mktemp "${TMPDIR:-/tmp}/aspot-core-journey-baseline.XXXXXX.prisma")"
-trap 'rm -f "$tmp_schema"' EXIT
-
 echo '== reset disposable public schema =='
 pnpm exec prisma db execute --schema prisma/schema.prisma --stdin <<'SQL'
 DROP SCHEMA IF EXISTS public CASCADE;
 CREATE SCHEMA public;
 SQL
 
-cat > "$tmp_schema" <<'PRISMA'
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
-
-generator client {
-  provider = "prisma-client-js"
-}
-
-model User {
-  id            Int         @id @default(autoincrement())
-  username      String      @unique
-  email         String      @unique
-  password_hash String
-  photoSpots    PhotoSpot[]
-}
-
-model PhotoSpot {
-  id               Int    @id @default(autoincrement())
-  user_id          Int
-  place_id         String?
-  lat              Float
-  lng              Float
-  title            String
-  photo_url        String
-  best_time        String?
-  composition_tips String? @db.Text
-  user             User   @relation(fields: [user_id], references: [id])
-}
-PRISMA
-
-echo '== baseline: pre-social schema via db push =='
-pnpm exec prisma db push --schema "$tmp_schema" --skip-generate
-
-echo '== apply committed social migration SQL =='
-pnpm exec prisma db execute --schema prisma/schema.prisma \
-  --file prisma/migrations/20261213120000_add_spot_social/migration.sql
+echo '== apply committed migration chain with prisma migrate deploy =='
+pnpm exec prisma migrate deploy --schema prisma/schema.prisma
 
 echo '== verify database matches prisma/schema.prisma =='
 pnpm exec prisma migrate diff \
   --from-url "$DATABASE_URL" \
   --to-schema-datamodel prisma/schema.prisma \
   --exit-code
+
+echo '== migration status =='
+pnpm exec prisma migrate status --schema prisma/schema.prisma
 
 echo '== seed synthetic journey fixtures =='
 pnpm exec ts-node prisma/seed-core-journey.ts
