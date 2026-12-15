@@ -2,6 +2,8 @@
 
 This guide runs the **real ASpot backend and Vite frontend** against one isolated, disposable, loopback-only Postgres database. It is for local verification only and uses synthetic fixtures and synthetic credentials.
 
+**Listener scope:** the database port in this guide is published only on loopback. The current backend entrypoint calls `app.listen(PORT)` without a host, so setting `PORT` does not bind the API to loopback; the proof accessed it through `127.0.0.1`, but the backend listener itself may accept connections on other interfaces. Do not expose the API port or run this recipe on a shared/untrusted host. Strict API loopback isolation requires a separate host-binding code change and fresh verification.
+
 > **Destructive reset boundary:** `backend/prisma/core-journey-db.sh` drops and recreates the `public` schema, applies the committed migrations, and reseeds synthetic data. Run it **only** against an empty disposable Postgres on loopback whose database is exactly `aspot_journey`.
 >
 > Never point it at the existing Compose database (`aesthetic_spot` / volume `pgdata`), any other existing or retained database, or a remote host. Do not use `prisma migrate dev`, `prisma db push`, or `prisma db execute` as a shortcut. The committed guard requires `ASPOT_CORE_JOURNEY_DISPOSABLE=1`, a loopback `DATABASE_URL` (`127.0.0.1`, `localhost`, or `[::1]`), and the exact database name `aspot_journey`; it refuses anything else before touching the database.
