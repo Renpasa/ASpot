@@ -9,9 +9,11 @@ import {
   runCoreJourneySeed,
 } from '../seed-core-journey';
 import {
+  CONTEXT_FIXTURE_SECRET,
   SAFE_CONTAINER_ID,
   SAFE_FIXTURE_SECRET,
   SAFE_OWNER_ID,
+  buildContextScenarioOutput,
   buildScenarioOutput,
 } from '../fixtures/disposable-container-fixtures';
 
@@ -29,9 +31,29 @@ const fakePath = `${stubDir}:/usr/bin:/bin`;
 fs.mkdirSync(stubDir);
 fs.mkdirSync(fixtureDir);
 fs.mkdirSync(noDockerPath);
+const localContextFile = path.join(fixtureDir, 'context-local-unix-default.json');
+fs.writeFileSync(localContextFile, buildContextScenarioOutput('local-unix', 'default'));
 const fakeDocker = path.join(stubDir, 'docker');
 fs.writeFileSync(fakeDocker, `#!/bin/sh
 printf '%s\\n' "$*" >> "\${ASPOT_TEST_DOCKER_LOG:?}"
+if [ -n "\${DOCKER_HOST:-}" ] || [ -n "\${DOCKER_CONTEXT:-}" ]; then
+  printf '%s\\n' 'fake docker received inherited Docker selection environment' >&2
+  exit 99
+fi
+case "$*" in
+  'context inspect'*)
+    if [ "\${ASPOT_TEST_DOCKER_CONTEXT_EXIT:-0}" -ne 0 ]; then
+      printf '%s\\n' 'fake docker context failure ${SAFE_FIXTURE_SECRET}' >&2
+      exit "\${ASPOT_TEST_DOCKER_CONTEXT_EXIT}"
+    fi
+    if [ -n "\${ASPOT_TEST_DOCKER_CONTEXT_FIXTURE:-}" ]; then
+      /bin/cat "\${ASPOT_TEST_DOCKER_CONTEXT_FIXTURE:?}"
+    else
+      printf '%s' '[{"Name":"default","Endpoints":{"docker":{"Host":"unix:///var/run/docker.sock"}}}]'
+    fi
+    exit 0
+    ;;
+esac
 if [ "\${ASPOT_TEST_DOCKER_EXIT:-0}" -ne 0 ]; then
   printf '%s\\n' 'fake docker failure ${SAFE_FIXTURE_SECRET}' >&2
   exit "\${ASPOT_TEST_DOCKER_EXIT}"
@@ -51,6 +73,12 @@ function fixtureFile(scenario: string): string {
   return file;
 }
 
+function contextFixtureFile(scenario: string, name = 'default'): string {
+  const file = path.join(fixtureDir, `context-${scenario}-${name}.json`);
+  fs.writeFileSync(file, buildContextScenarioOutput(scenario, name));
+  return file;
+}
+
 function safeEnv(
   scenario = 'safe',
   overrides: NodeJS.ProcessEnv = {},
@@ -59,6 +87,7 @@ function safeEnv(
     PATH: fakePath,
     ASPOT_TEST_DOCKER_LOG: dockerLog,
     ASPOT_TEST_DOCKER_FIXTURE: fixtureFile(scenario),
+    ASPOT_TEST_DOCKER_CONTEXT_FIXTURE: localContextFile,
     ASPOT_CORE_JOURNEY_DISPOSABLE: '1',
     ASPOT_CORE_JOURNEY_OWNER_ID: SAFE_OWNER_ID,
     ASPOT_CORE_JOURNEY_CONTAINER_ID: SAFE_CONTAINER_ID,
@@ -81,6 +110,7 @@ function expectSafeRefusal(
   if (expected) expect(message).toContain(expected);
   expect(message).not.toContain(SECRET);
   expect(message).not.toContain(SAFE_FIXTURE_SECRET);
+  expect(message).not.toContain(CONTEXT_FIXTURE_SECRET);
   return message;
 }
 
@@ -91,6 +121,11 @@ function readDockerLog(): string[] {
 function resetDockerLog(): void {
   fs.writeFileSync(dockerLog, '');
 }
+
+const DEFAULT_SAFE_DOCKER_LOG = [
+  'context inspect',
+  `--context default inspect --type=container ${SAFE_CONTAINER_ID}`,
+];
 
 function createFakePrisma() {
   const user = {
@@ -304,17 +339,13 @@ describe('core-journey seed disposable target guard', () => {
       const env = safeEnv(scenario);
       resetDockerLog();
       expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), expected);
-      expect(readDockerLog()).toEqual([
-        `inspect --type=container ${SAFE_CONTAINER_ID}`,
-      ]);
+      expect(readDockerLog()).toEqual(DEFAULT_SAFE_DOCKER_LOG);
 
       resetDockerLog();
       const createPrisma = jest.fn(() => createFakePrisma());
       await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
       expect(createPrisma).not.toHaveBeenCalled();
-      expect(readDockerLog()).toEqual([
-        `inspect --type=container ${SAFE_CONTAINER_ID}`,
-      ]);
+      expect(readDockerLog()).toEqual(DEFAULT_SAFE_DOCKER_LOG);
     },
   );
 
@@ -322,9 +353,7 @@ describe('core-journey seed disposable target guard', () => {
     const env = safeEnv('safe', { ASPOT_TEST_DOCKER_EXIT: '1' });
     resetDockerLog();
     expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'docker inspect');
-    expect(readDockerLog()).toEqual([
-      `inspect --type=container ${SAFE_CONTAINER_ID}`,
-    ]);
+    expect(readDockerLog()).toEqual(DEFAULT_SAFE_DOCKER_LOG);
 
     const createPrisma = jest.fn(() => createFakePrisma());
     await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
@@ -333,7 +362,7 @@ describe('core-journey seed disposable target guard', () => {
 
   test('refuses missing Docker before Prisma without leaking credentials', async () => {
     const env = safeEnv('safe', { PATH: noDockerPath });
-    expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'docker inspect');
+    expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'docker context inspect');
 
     const createPrisma = jest.fn(() => createFakePrisma());
     await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
@@ -380,9 +409,7 @@ describe('core-journey seed disposable target guard', () => {
   ])('accepts full container attestation for %s', (_name, env) => {
     resetDockerLog();
     expect(() => assertCoreJourneyDisposableTarget(env)).not.toThrow();
-    expect(readDockerLog()).toEqual([
-      `inspect --type=container ${SAFE_CONTAINER_ID}`,
-    ]);
+    expect(readDockerLog()).toEqual(DEFAULT_SAFE_DOCKER_LOG);
   });
 
   test('seed runner accepts a safe target and runs the seed against the provided client', async () => {
@@ -397,9 +424,7 @@ describe('core-journey seed disposable target guard', () => {
     }
 
     expect(createPrisma).toHaveBeenCalledTimes(1);
-    expect(readDockerLog()).toEqual([
-      `inspect --type=container ${SAFE_CONTAINER_ID}`,
-    ]);
+    expect(readDockerLog()).toEqual(DEFAULT_SAFE_DOCKER_LOG);
     expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
       'TRUNCATE TABLE "Comment", "SpotLike", "PhotoSpot", "User" RESTART IDENTITY CASCADE',
     );
@@ -453,8 +478,104 @@ describe('core-journey seed disposable target guard', () => {
     expect(result.stderr).not.toContain(SECRET);
     expect(result.stderr).not.toContain(SAFE_FIXTURE_SECRET);
     expect(result.stderr).not.toContain('PrismaClient');
+    expect(readDockerLog()).toEqual(DEFAULT_SAFE_DOCKER_LOG);
+  });
+
+  const remoteHostCases: Array<[string, string]> = [
+    ['tcp remote host', 'tcp://10.0.0.2:2375'],
+    ['loopback tcp host', 'tcp://127.0.0.1:2375'],
+    ['ssh remote host', 'ssh://docker@remote.example'],
+    ['npipe host', 'npipe:////./pipe/docker_engine'],
+    ['unix host with remote authority', 'unix://remote.example/var/run/docker.sock'],
+    ['malformed unix path', 'unix:///'],
+  ];
+
+  test.each(remoteHostCases)(
+    'rejects %s in DOCKER_HOST before docker inspect or Prisma',
+    async (_name, dockerHost) => {
+      const env = safeEnv('safe', { DOCKER_HOST: dockerHost });
+      resetDockerLog();
+      expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'local Unix');
+      expect(readDockerLog()).toEqual([]);
+
+      const createPrisma = jest.fn(() => createFakePrisma());
+      await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+      expect(createPrisma).not.toHaveBeenCalled();
+      expect(readDockerLog()).toEqual([]);
+    },
+  );
+
+  test('rejects ambiguous DOCKER_HOST and DOCKER_CONTEXT before any docker call or Prisma', async () => {
+    const env = safeEnv('safe', {
+      DOCKER_HOST: 'unix:///var/run/docker.sock',
+      DOCKER_CONTEXT: 'default',
+    });
+    resetDockerLog();
+    expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'ambiguous');
+    expect(readDockerLog()).toEqual([]);
+
+    const createPrisma = jest.fn(() => createFakePrisma());
+    await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+    expect(createPrisma).not.toHaveBeenCalled();
+    expect(readDockerLog()).toEqual([]);
+  });
+
+  test.each([
+    ['remote-tcp', 'remote-ctx'],
+    ['remote-ssh', 'remote-ssh-ctx'],
+    ['unix-remote-authority', 'authority-ctx'],
+    ['missing-endpoint', 'missing-endpoint-ctx'],
+  ])('rejects non-local DOCKER_CONTEXT %s before container inspect or Prisma', async (scenario, contextName) => {
+    const env = safeEnv('safe', {
+      DOCKER_CONTEXT: contextName,
+      ASPOT_TEST_DOCKER_CONTEXT_FIXTURE: contextFixtureFile(scenario, contextName),
+    });
+    resetDockerLog();
+    expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'local Unix');
+    expect(readDockerLog()).toEqual([`context inspect ${contextName}`]);
+
+    const createPrisma = jest.fn(() => createFakePrisma());
+    await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+    expect(createPrisma).not.toHaveBeenCalled();
+    expect(readDockerLog()).toEqual([`context inspect ${contextName}`]);
+  });
+
+  test('rejects a non-local currently selected Docker context before container inspect or Prisma', async () => {
+    const env = safeEnv('safe', {
+      ASPOT_TEST_DOCKER_CONTEXT_FIXTURE: contextFixtureFile('remote-tcp', 'corp-remote'),
+    });
+    resetDockerLog();
+    expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'local Unix');
+    expect(readDockerLog()).toEqual(['context inspect']);
+
+    const createPrisma = jest.fn(() => createFakePrisma());
+    await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+    expect(createPrisma).not.toHaveBeenCalled();
+    expect(readDockerLog()).toEqual(['context inspect']);
+  });
+
+  test('accepts DOCKER_HOST selecting a local Unix socket endpoint', () => {
+    const env = safeEnv('safe', { DOCKER_HOST: 'unix:///var/run/docker.sock' });
+    resetDockerLog();
+    expect(() => assertCoreJourneyDisposableTarget(env)).not.toThrow();
     expect(readDockerLog()).toEqual([
-      `inspect --type=container ${SAFE_CONTAINER_ID}`,
+      `--host unix:///var/run/docker.sock inspect --type=container ${SAFE_CONTAINER_ID}`,
+    ]);
+  });
+
+  test.each([
+    ['local-unix', 'local-ctx'],
+    ['local-custom-unix', 'rootless-ctx'],
+  ])('accepts local Unix DOCKER_CONTEXT %s', (scenario, contextName) => {
+    const env = safeEnv('safe', {
+      DOCKER_CONTEXT: contextName,
+      ASPOT_TEST_DOCKER_CONTEXT_FIXTURE: contextFixtureFile(scenario, contextName),
+    });
+    resetDockerLog();
+    expect(() => assertCoreJourneyDisposableTarget(env)).not.toThrow();
+    expect(readDockerLog()).toEqual([
+      `context inspect ${contextName}`,
+      `--context ${contextName} inspect --type=container ${SAFE_CONTAINER_ID}`,
     ]);
   });
 });

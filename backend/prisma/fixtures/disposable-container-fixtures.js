@@ -12,6 +12,7 @@ const {
 const SAFE_CONTAINER_ID = 'a'.repeat(64);
 const SAFE_OWNER_ID = 'operator-1';
 const SAFE_FIXTURE_SECRET = 'fixture-db-secret-do-not-print';
+const CONTEXT_FIXTURE_SECRET = 'context-fixture-secret-do-not-print';
 const DATA_DIR = '/var/lib/postgresql/data';
 
 function safeInspect() {
@@ -189,19 +190,64 @@ function buildScenarioOutput(scenario) {
   }
 }
 
+function buildContextScenarioOutput(scenario, name = 'default') {
+  const contextFor = (host) => ([{
+    Name: name,
+    Metadata: {},
+    Endpoints: {
+      docker: { Host: host, SkipTLSVerify: false },
+    },
+    TLSMaterial: {},
+    Storage: {
+      MetadataPath: `/tmp/aspot-context-fixtures/meta/${name}`,
+      TLSPath: `/tmp/aspot-context-fixtures/tls/${name}`,
+    },
+  }]);
+
+  switch (scenario) {
+    case 'local-unix':
+      return JSON.stringify(contextFor('unix:///var/run/docker.sock'));
+    case 'local-custom-unix':
+      return JSON.stringify(contextFor('unix:///run/user/1000/docker.sock'));
+    case 'remote-tcp':
+      return JSON.stringify(contextFor(`tcp://user:${CONTEXT_FIXTURE_SECRET}@10.0.0.2:2375`));
+    case 'remote-ssh':
+      return JSON.stringify(contextFor('ssh://docker@remote.example'));
+    case 'unix-remote-authority':
+      return JSON.stringify(contextFor('unix://remote.example/var/run/docker.sock'));
+    case 'missing-endpoint':
+      return JSON.stringify([{ Name: name, Metadata: {}, Endpoints: {} }]);
+    case 'malformed-json':
+      return 'not-json[';
+    default:
+      throw new Error(`unknown context fixture scenario: ${scenario}`);
+  }
+}
+
 module.exports = {
   SAFE_CONTAINER_ID,
   SAFE_OWNER_ID,
   SAFE_FIXTURE_SECRET,
+  CONTEXT_FIXTURE_SECRET,
   buildScenarioOutput,
+  buildContextScenarioOutput,
   safeInspect,
 };
 
 if (require.main === module) {
-  const scenario = process.argv[2];
-  if (!scenario) {
-    process.stderr.write('usage: disposable-container-fixtures.js <scenario>\n');
+  const [first, second, third] = process.argv.slice(2);
+  let output;
+  if (first === 'context') {
+    if (!second) {
+      process.stderr.write('usage: disposable-container-fixtures.js context <scenario> [name]\n');
+      process.exit(2);
+    }
+    output = buildContextScenarioOutput(second, third || 'default');
+  } else if (first) {
+    output = buildScenarioOutput(first);
+  } else {
+    process.stderr.write('usage: disposable-container-fixtures.js <scenario> | context <scenario> [name]\n');
     process.exit(2);
   }
-  process.stdout.write(buildScenarioOutput(scenario));
+  process.stdout.write(output);
 }
