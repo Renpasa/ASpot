@@ -1,17 +1,96 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import {
   assertCoreJourneyDatabaseTarget,
+  assertCoreJourneyDisposableTarget,
   runCoreJourneySeed,
 } from '../seed-core-journey';
+import {
+  SAFE_CONTAINER_ID,
+  SAFE_FIXTURE_SECRET,
+  SAFE_OWNER_ID,
+  buildScenarioOutput,
+} from '../fixtures/disposable-container-fixtures';
 
 const SECRET = 'seed-guard-test-secret-do-not-print';
-const LOOPBACK_URL = `postgresql://journey:${SECRET}@127.0.0.1:5432/aspot_journey`;
-const SAFE_ENV = {
-  ASPOT_CORE_JOURNEY_DISPOSABLE: '1',
-  DATABASE_URL: LOOPBACK_URL,
-} as NodeJS.ProcessEnv;
+const URL_PORT = '55432';
+const LOOPBACK_URL = `postgresql://journey:${SECRET}@127.0.0.1:${URL_PORT}/aspot_journey`;
+
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'aspot-seed-guard-'));
+const stubDir = path.join(tempRoot, 'bin');
+const fixtureDir = path.join(tempRoot, 'fixtures');
+const noDockerPath = path.join(tempRoot, 'no-docker');
+const dockerLog = path.join(tempRoot, 'docker.log');
+const fakePath = `${stubDir}:/usr/bin:/bin`;
+
+fs.mkdirSync(stubDir);
+fs.mkdirSync(fixtureDir);
+fs.mkdirSync(noDockerPath);
+const fakeDocker = path.join(stubDir, 'docker');
+fs.writeFileSync(fakeDocker, `#!/bin/sh
+printf '%s\\n' "$*" >> "\${ASPOT_TEST_DOCKER_LOG:?}"
+if [ "\${ASPOT_TEST_DOCKER_EXIT:-0}" -ne 0 ]; then
+  printf '%s\\n' 'fake docker failure ${SAFE_FIXTURE_SECRET}' >&2
+  exit "\${ASPOT_TEST_DOCKER_EXIT}"
+fi
+/bin/cat "\${ASPOT_TEST_DOCKER_FIXTURE:?}"
+`);
+fs.chmodSync(fakeDocker, 0o755);
+fs.writeFileSync(dockerLog, '');
+
+afterAll(() => {
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
+function fixtureFile(scenario: string): string {
+  const file = path.join(fixtureDir, `${scenario}.json`);
+  fs.writeFileSync(file, buildScenarioOutput(scenario));
+  return file;
+}
+
+function safeEnv(
+  scenario = 'safe',
+  overrides: NodeJS.ProcessEnv = {},
+): NodeJS.ProcessEnv {
+  return {
+    PATH: fakePath,
+    ASPOT_TEST_DOCKER_LOG: dockerLog,
+    ASPOT_TEST_DOCKER_FIXTURE: fixtureFile(scenario),
+    ASPOT_CORE_JOURNEY_DISPOSABLE: '1',
+    ASPOT_CORE_JOURNEY_OWNER_ID: SAFE_OWNER_ID,
+    ASPOT_CORE_JOURNEY_CONTAINER_ID: SAFE_CONTAINER_ID,
+    DATABASE_URL: LOOPBACK_URL,
+    ...overrides,
+  };
+}
+
+function expectSafeRefusal(
+  run: () => void,
+  expected: string,
+): string {
+  let message = '';
+  try {
+    run();
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  expect(message).toContain('refusing to reset the database');
+  if (expected) expect(message).toContain(expected);
+  expect(message).not.toContain(SECRET);
+  expect(message).not.toContain(SAFE_FIXTURE_SECRET);
+  return message;
+}
+
+function readDockerLog(): string[] {
+  return fs.readFileSync(dockerLog, 'utf8').split('\n').filter(Boolean);
+}
+
+function resetDockerLog(): void {
+  fs.writeFileSync(dockerLog, '');
+}
 
 function createFakePrisma() {
   const user = {
@@ -111,15 +190,7 @@ describe('core-journey seed disposable target guard', () => {
   ];
 
   test.each(blockedCases)('rejects %s without leaking credentials', (_name, env, expected) => {
-    let message = '';
-    try {
-      assertCoreJourneyDatabaseTarget(env);
-    } catch (error) {
-      message = error instanceof Error ? error.message : String(error);
-    }
-    expect(message).toContain('refusing to reset the database');
-    expect(message).toContain(expected);
-    expect(message).not.toContain(SECRET);
+    expectSafeRefusal(() => assertCoreJourneyDatabaseTarget(env), expected);
   });
 
   test.each(blockedCases)(
@@ -131,6 +202,143 @@ describe('core-journey seed disposable target guard', () => {
       expect(createPrisma).not.toHaveBeenCalled();
     },
   );
+
+  const missingAttestationEnvCases: Array<[string, NodeJS.ProcessEnv, string]> = [
+    [
+      'missing owner ID',
+      { ...safeEnv(), ASPOT_CORE_JOURNEY_OWNER_ID: undefined } as NodeJS.ProcessEnv,
+      'ASPOT_CORE_JOURNEY_OWNER_ID',
+    ],
+    [
+      'empty owner ID',
+      { ...safeEnv(), ASPOT_CORE_JOURNEY_OWNER_ID: '' } as NodeJS.ProcessEnv,
+      'ASPOT_CORE_JOURNEY_OWNER_ID',
+    ],
+    [
+      'whitespace owner ID',
+      { ...safeEnv(), ASPOT_CORE_JOURNEY_OWNER_ID: '   ' } as NodeJS.ProcessEnv,
+      'ASPOT_CORE_JOURNEY_OWNER_ID',
+    ],
+    [
+      'missing container ID',
+      { ...safeEnv(), ASPOT_CORE_JOURNEY_CONTAINER_ID: undefined } as NodeJS.ProcessEnv,
+      'ASPOT_CORE_JOURNEY_CONTAINER_ID',
+    ],
+    [
+      'short container ID',
+      { ...safeEnv(), ASPOT_CORE_JOURNEY_CONTAINER_ID: 'a'.repeat(63) } as NodeJS.ProcessEnv,
+      'ASPOT_CORE_JOURNEY_CONTAINER_ID',
+    ],
+    [
+      'overlong container ID',
+      { ...safeEnv(), ASPOT_CORE_JOURNEY_CONTAINER_ID: 'a'.repeat(65) } as NodeJS.ProcessEnv,
+      'ASPOT_CORE_JOURNEY_CONTAINER_ID',
+    ],
+    [
+      'non-hex container ID',
+      { ...safeEnv(), ASPOT_CORE_JOURNEY_CONTAINER_ID: 'g'.repeat(64) } as NodeJS.ProcessEnv,
+      'ASPOT_CORE_JOURNEY_CONTAINER_ID',
+    ],
+  ];
+
+  test.each(missingAttestationEnvCases)(
+    'rejects %s before invoking docker inspect or Prisma',
+    async (_name, env, expected) => {
+      resetDockerLog();
+      expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), expected);
+      expect(readDockerLog()).toEqual([]);
+
+      const createPrisma = jest.fn(() => createFakePrisma());
+      await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+      expect(createPrisma).not.toHaveBeenCalled();
+      expect(readDockerLog()).toEqual([]);
+    },
+  );
+
+  const inspectFailureCases: Array<[string, string]> = [
+    ['wrong-id', 'container ID'],
+    ['not-running', 'not running'],
+    ['paused', 'not running'],
+    ['foreign-image', 'postgres'],
+    ['wrong-image', 'postgres'],
+    ['missing-labels', 'labels'],
+    ['label-test-only-false', 'test-only'],
+    ['label-test-only-missing', 'test-only'],
+    ['label-owner-mismatch', 'owner'],
+    ['label-database-mismatch', 'database'],
+    ['missing-postgres-db', 'POSTGRES_DB'],
+    ['wrong-postgres-db', 'POSTGRES_DB'],
+    ['duplicate-postgres-db', 'POSTGRES_DB'],
+    ['wrong-port', 'port'],
+    ['missing-port-binding', 'publish'],
+    ['port-ambiguous', 'exactly one'],
+    ['wildcard-host-ip', '127.0.0.1'],
+    ['ipv6-host-ip', '127.0.0.1'],
+    ['malformed-host-port', 'port'],
+    ['extra-published-port', 'additional ports'],
+    ['missing-tmpfs', 'tmpfs'],
+    ['tmpfs-wrong-path', 'tmpfs'],
+    ['tmpfs-unbounded', 'tmpfs'],
+    ['tmpfs-zero-size', 'tmpfs'],
+    ['tmpfs-oversized', 'tmpfs'],
+    ['bind-mount', 'bind'],
+    ['volumes-from', 'volumesFrom'],
+    ['hostconfig-volume-mount', 'mount'],
+    ['top-level-volume-mount', 'persistent'],
+    ['top-level-bind-mount', 'persistent'],
+    ['restart-always', 'restart policy'],
+    ['restart-on-failure', 'restart policy'],
+    ['missing-restart-policy', 'restart policy'],
+    ['missing-hostconfig', 'host configuration'],
+    ['malformed-json', 'malformed'],
+    ['empty-output', 'metadata'],
+    ['not-array', 'exactly one'],
+    ['empty-array', 'exactly one'],
+    ['two-containers', 'exactly one'],
+    ['non-object-entry', 'malformed'],
+  ];
+
+  test.each(inspectFailureCases)(
+    'inspect fixture %s is refused before creating a Prisma client',
+    async (scenario, expected) => {
+      const env = safeEnv(scenario);
+      resetDockerLog();
+      expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), expected);
+      expect(readDockerLog()).toEqual([
+        `inspect --type=container ${SAFE_CONTAINER_ID}`,
+      ]);
+
+      resetDockerLog();
+      const createPrisma = jest.fn(() => createFakePrisma());
+      await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+      expect(createPrisma).not.toHaveBeenCalled();
+      expect(readDockerLog()).toEqual([
+        `inspect --type=container ${SAFE_CONTAINER_ID}`,
+      ]);
+    },
+  );
+
+  test('refuses nonzero docker inspect before Prisma without leaking output', async () => {
+    const env = safeEnv('safe', { ASPOT_TEST_DOCKER_EXIT: '1' });
+    resetDockerLog();
+    expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'docker inspect');
+    expect(readDockerLog()).toEqual([
+      `inspect --type=container ${SAFE_CONTAINER_ID}`,
+    ]);
+
+    const createPrisma = jest.fn(() => createFakePrisma());
+    await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+    expect(createPrisma).not.toHaveBeenCalled();
+  });
+
+  test('refuses missing Docker before Prisma without leaking credentials', async () => {
+    const env = safeEnv('safe', { PATH: noDockerPath });
+    expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'docker inspect');
+
+    const createPrisma = jest.fn(() => createFakePrisma());
+    await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
+    expect(createPrisma).not.toHaveBeenCalled();
+  });
 
   const safeUrls = [
     LOOPBACK_URL,
@@ -146,17 +354,52 @@ describe('core-journey seed disposable target guard', () => {
     } as NodeJS.ProcessEnv)).not.toThrow();
   });
 
+  test.each([
+    [
+      '127.0.0.1 custom port',
+      safeEnv('safe'),
+    ],
+    [
+      'localhost custom port',
+      safeEnv('safe', {
+        DATABASE_URL: `postgresql://journey:${SECRET}@localhost:${URL_PORT}/aspot_journey?schema=public`,
+      }),
+    ],
+    [
+      'IPv6 loopback custom port',
+      safeEnv('safe', {
+        DATABASE_URL: `postgres://journey:${SECRET}@[::1]:${URL_PORT}/aspot_journey`,
+      }),
+    ],
+    [
+      'default 5432 port',
+      safeEnv('safe-default-port', {
+        DATABASE_URL: `postgresql://journey:${SECRET}@127.0.0.1/aspot_journey`,
+      }),
+    ],
+  ])('accepts full container attestation for %s', (_name, env) => {
+    resetDockerLog();
+    expect(() => assertCoreJourneyDisposableTarget(env)).not.toThrow();
+    expect(readDockerLog()).toEqual([
+      `inspect --type=container ${SAFE_CONTAINER_ID}`,
+    ]);
+  });
+
   test('seed runner accepts a safe target and runs the seed against the provided client', async () => {
     const prisma = createFakePrisma();
     const createPrisma = jest.fn(() => prisma);
+    resetDockerLog();
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     try {
-      await expect(runCoreJourneySeed(SAFE_ENV, createPrisma)).resolves.toBeUndefined();
+      await expect(runCoreJourneySeed(safeEnv('safe'), createPrisma)).resolves.toBeUndefined();
     } finally {
       logSpy.mockRestore();
     }
 
     expect(createPrisma).toHaveBeenCalledTimes(1);
+    expect(readDockerLog()).toEqual([
+      `inspect --type=container ${SAFE_CONTAINER_ID}`,
+    ]);
     expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
       'TRUNCATE TABLE "Comment", "SpotLike", "PhotoSpot", "User" RESTART IDENTITY CASCADE',
     );
@@ -168,6 +411,8 @@ describe('core-journey seed disposable target guard', () => {
     const seedPath = path.resolve(__dirname, '../seed-core-journey.ts');
     const {
       ASPOT_CORE_JOURNEY_DISPOSABLE: _optIn,
+      ASPOT_CORE_JOURNEY_OWNER_ID: _ownerId,
+      ASPOT_CORE_JOURNEY_CONTAINER_ID: _containerId,
       DATABASE_URL: _databaseUrl,
       ...baseEnv
     } = process.env;
@@ -185,5 +430,31 @@ describe('core-journey seed disposable target guard', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('ASPOT_CORE_JOURNEY_DISPOSABLE=1');
     expect(result.stderr).not.toContain('PrismaClient');
+  });
+
+  test('direct entrypoint refuses failed container attestation before Prisma', () => {
+    const backendDir = path.resolve(__dirname, '../..');
+    const seedPath = path.resolve(__dirname, '../seed-core-journey.ts');
+    resetDockerLog();
+    const result = spawnSync(
+      process.execPath,
+      ['-r', 'ts-node/register/transpile-only', seedPath],
+      {
+        cwd: backendDir,
+        encoding: 'utf8',
+        timeout: 20_000,
+        env: safeEnv('foreign-image'),
+      },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('refusing to reset the database');
+    expect(result.stderr).toContain('postgres');
+    expect(result.stderr).not.toContain(SECRET);
+    expect(result.stderr).not.toContain(SAFE_FIXTURE_SECRET);
+    expect(result.stderr).not.toContain('PrismaClient');
+    expect(readDockerLog()).toEqual([
+      `inspect --type=container ${SAFE_CONTAINER_ID}`,
+    ]);
   });
 });
