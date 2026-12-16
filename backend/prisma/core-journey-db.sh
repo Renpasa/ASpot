@@ -15,13 +15,18 @@
 # `prisma/core-journey-db-compat.sh`, which never applies the clean-install
 # baseline over pre-existing tables.
 # Requires an explicit disposable opt-in, a loopback DATABASE_URL whose
-# database is exactly `aspot_journey`, and the backend dependencies. Refuses
-# anything else before creating files or invoking Prisma. Run from backend/:
+# database is exactly `aspot_journey`, explicit ASPOT_CORE_JOURNEY_OWNER_ID and
+# full 64-hex ASPOT_CORE_JOURNEY_CONTAINER_ID values, a positive read-only
+# docker inspect disposable-container attestation, and the backend dependencies.
+# Refuses anything else before creating files or invoking Prisma. Run from backend/:
 #   ASPOT_CORE_JOURNEY_DISPOSABLE=1 \
 #     DATABASE_URL=postgresql://user:pass@127.0.0.1:5432/aspot_journey \
+#     ASPOT_CORE_JOURNEY_OWNER_ID=owner \
+#     ASPOT_CORE_JOURNEY_CONTAINER_ID=<64-hex-id> \
 #     ./prisma/core-journey-db.sh
 #
-# Validate a target only (no temp files, no connection):
+# Validate the target and container attestation only (no temp files, no
+# connection):
 #   ASPOT_CORE_JOURNEY_DISPOSABLE=1 DATABASE_URL=... ./prisma/core-journey-db.sh --check
 
 set -euo pipefail

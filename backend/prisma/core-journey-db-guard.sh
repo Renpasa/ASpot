@@ -4,10 +4,13 @@
 # Sourced by core-journey-db.sh before it creates a temporary schema or runs
 # any Prisma/destructive SQL. The journey reset drops the public schema, so it
 # must only ever target a database the caller has explicitly declared
-# disposable, on loopback, with the exact journey database name.
+# disposable, on loopback, with the exact journey database name, an explicit
+# owner ID, and a positively attested disposable container ID.
 #
-# This function only inspects environment variables: it opens no connection
-# and never prints DATABASE_URL (which may embed credentials).
+# This function validates environment variables and then invokes the shared
+# dependency-free node helper for read-only `docker inspect --type=container`
+# attestation. It opens no database connection and never prints DATABASE_URL
+# (which may embed credentials) or raw inspect output.
 
 core_journey_db_validate() {
   local opt_in="${ASPOT_CORE_JOURNEY_DISPOSABLE:-}"
@@ -63,6 +66,15 @@ core_journey_db_validate() {
           ;;
       esac
     done
+  fi
+
+  local guard_source="${BASH_SOURCE[0]}"
+  local guard_dir='.'
+  if [[ "$guard_source" == */* ]]; then
+    guard_dir="${guard_source%/*}"
+  fi
+  if ! node "$guard_dir/core-journey-container-guard.js"; then
+    return 1
   fi
 
   return 0
