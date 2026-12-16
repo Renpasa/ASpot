@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { assertCoreJourneyDisposableTarget } from './core-journey-container-guard';
 import { PRESOCIAL_FIXTURE } from './fixtures/presocial-fixture';
 
 /**
@@ -11,9 +12,7 @@ import { PRESOCIAL_FIXTURE } from './fixtures/presocial-fixture';
  * migration can be checked for data preservation and drift.
  */
 
-const prisma = new PrismaClient();
-
-async function main() {
+async function seedPresocialCompat(prisma: PrismaClient): Promise<void> {
   const socialTables = await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename IN ('SpotLike', 'Comment') ORDER BY tablename",
   );
@@ -61,11 +60,22 @@ async function main() {
   }, null, 2));
 }
 
-main()
-  .catch((error) => {
+export async function runPresocialCompatSeed(
+  env: NodeJS.ProcessEnv = process.env,
+  createPrisma: () => PrismaClient = () => new PrismaClient(),
+): Promise<void> {
+  assertCoreJourneyDisposableTarget(env);
+  const prisma = createPrisma();
+  try {
+    await seedPresocialCompat(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+if (require.main === module) {
+  runPresocialCompatSeed().catch((error) => {
     console.error(error);
     process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });
+}

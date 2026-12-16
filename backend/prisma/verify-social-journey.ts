@@ -1,8 +1,15 @@
 import { strict as assert } from 'node:assert';
-import request from 'supertest';
-import app from '../src/app';
-import prisma from '../src/db';
+import type { PrismaClient } from '@prisma/client';
+import type { Express } from 'express';
+import type supertest from 'supertest';
+import { assertCoreJourneyDisposableTarget } from './core-journey-container-guard';
 import { PRESOCIAL_FIXTURE } from './fixtures/presocial-fixture';
+
+interface SocialJourneyDependencies {
+  request: typeof supertest;
+  app: Express;
+  prisma: PrismaClient;
+}
 
 const SCENARIOS = {
   'clean-empty': {
@@ -25,8 +32,7 @@ const SCENARIOS = {
 
 type ScenarioName = keyof typeof SCENARIOS;
 
-const parseScenario = (): ScenarioName => {
-  const args = process.argv.slice(2);
+const parseScenario = (args: string[] = process.argv.slice(2)): ScenarioName => {
   const modeIndex = args.indexOf('--mode');
   const mode = modeIndex >= 0 ? args[modeIndex + 1] : 'clean-empty';
   if (mode !== 'clean-empty' && mode !== 'pre-social-compat') {
@@ -35,8 +41,20 @@ const parseScenario = (): ScenarioName => {
   return mode;
 };
 
-const run = async () => {
-  const mode = parseScenario();
+async function loadSocialJourneyDependencies(): Promise<SocialJourneyDependencies> {
+  const [{ default: request }, { default: app }, { default: prisma }] = await Promise.all([
+    import('supertest'),
+    import('../src/app'),
+    import('../src/db'),
+  ]);
+  return { request, app, prisma };
+}
+
+async function verifySocialJourney(
+  mode: ScenarioName,
+  dependencies: SocialJourneyDependencies,
+): Promise<void> {
+  const { request, app, prisma } = dependencies;
   const config = SCENARIOS[mode];
 
   const spot = await prisma.photoSpot.findFirst({
@@ -225,13 +243,26 @@ const run = async () => {
       persistedComment,
     },
   }, null, 2));
-};
+}
 
-run()
-  .catch((error) => {
+export async function runSocialJourney(
+  env: NodeJS.ProcessEnv = process.env,
+  args: string[] = process.argv.slice(2),
+  loadDependencies: () => Promise<SocialJourneyDependencies> = loadSocialJourneyDependencies,
+): Promise<void> {
+  const mode = parseScenario(args);
+  assertCoreJourneyDisposableTarget(env);
+  const dependencies = await loadDependencies();
+  try {
+    await verifySocialJourney(mode, dependencies);
+  } finally {
+    await dependencies.prisma.$disconnect();
+  }
+}
+
+if (require.main === module) {
+  runSocialJourney().catch((error) => {
     console.error(error);
     process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });
+}

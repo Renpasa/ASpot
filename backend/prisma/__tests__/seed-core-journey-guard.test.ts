@@ -534,6 +534,7 @@ describe('core-journey seed disposable target guard', () => {
     expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'local Unix');
     expect(readDockerLog()).toEqual([`context inspect ${contextName}`]);
 
+    resetDockerLog();
     const createPrisma = jest.fn(() => createFakePrisma());
     await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
     expect(createPrisma).not.toHaveBeenCalled();
@@ -548,6 +549,7 @@ describe('core-journey seed disposable target guard', () => {
     expectSafeRefusal(() => assertCoreJourneyDisposableTarget(env), 'local Unix');
     expect(readDockerLog()).toEqual(['context inspect']);
 
+    resetDockerLog();
     const createPrisma = jest.fn(() => createFakePrisma());
     await expect(runCoreJourneySeed(env, createPrisma)).rejects.toThrow('refusing to reset the database');
     expect(createPrisma).not.toHaveBeenCalled();

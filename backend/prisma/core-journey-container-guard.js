@@ -5,9 +5,10 @@
 // Used by prisma/core-journey-db-guard.sh (all three shell entrypoints) and by
 // prisma/seed-core-journey.ts before any Prisma client or connection exists.
 // It validates the opt-in, loopback `aspot_journey` URL, explicit owner ID and
-// full 64-hex container ID, then runs read-only
-// `docker inspect --type=container <full-id>` and attests disposable container
-// ownership. Never echo `DATABASE_URL`, credentials, or raw inspect output.
+// full 64-hex container ID, rejects remote/ambiguous Docker daemon selection,
+// then runs read-only `docker inspect --type=container <full-id>` against the
+// verified local Unix socket context and attests disposable container ownership.
+// Never echo `DATABASE_URL`, credentials, or raw inspect output.
 
 const { spawnSync } = require('node:child_process');
 
@@ -26,6 +27,7 @@ const ALLOWED_QUERY_PARAMETERS = new Set([
   'statement_cache_size',
 ]);
 const CONTAINER_ID_PATTERN = /^[0-9a-fA-F]{64}$/;
+const CONTEXT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,253}$/;
 const POSTGRES_IMAGE_PATTERN =
   /^(?:docker\.io\/)?(?:library\/)?postgres(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(?:@sha256:[0-9a-f]{64})?$/;
 const LABEL_TEST_ONLY = 'com.aspot.core-journey.test-only';
@@ -110,14 +112,114 @@ function requireContainerId(env) {
   return containerId;
 }
 
+function sanitizeDockerEnv(env) {
+  const childEnv = { ...env };
+  delete childEnv.DOCKER_HOST;
+  delete childEnv.DOCKER_CONTEXT;
+  delete childEnv.DOCKER_TLS_VERIFY;
+  delete childEnv.DOCKER_CERT_PATH;
+  return childEnv;
+}
+
+function isLocalUnixEndpoint(endpoint) {
+  if (typeof endpoint !== 'string') return false;
+  if (endpoint !== endpoint.trim()) return false;
+  if (/[\s\u0000-\u001f\u007f]/.test(endpoint)) return false;
+  if (!endpoint.startsWith('unix:///') || endpoint === 'unix:///') return false;
+  if (endpoint.includes('?') || endpoint.includes('#')) return false;
+  return true;
+}
+
+function resolveDockerContext(env) {
+  const requestedContext = env.DOCKER_CONTEXT;
+  if (
+    typeof requestedContext === 'string'
+    && requestedContext !== ''
+    && !CONTEXT_NAME_PATTERN.test(requestedContext)
+  ) {
+    refuse('Docker context name is invalid');
+  }
+
+  const args = requestedContext
+    ? ['context', 'inspect', requestedContext]
+    : ['context', 'inspect'];
+  let result;
+  try {
+    result = spawnSync('docker', args, {
+      env: sanitizeDockerEnv(env),
+      encoding: 'utf8',
+      maxBuffer: 1024 * 1024,
+      timeout: 15_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (_error) {
+    refuse('docker context inspect failed or is unavailable');
+  }
+
+  if (!result || result.error || result.signal || result.status !== 0) {
+    refuse('docker context inspect failed or is unavailable');
+  }
+  if (typeof result.stdout !== 'string' || result.stdout.trim() === '') {
+    refuse('docker context inspect returned empty metadata');
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(result.stdout);
+  } catch (_error) {
+    refuse('docker context inspect returned malformed metadata');
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 1 || !isPlainObject(parsed[0])) {
+    refuse('docker context inspect must return exactly one context');
+  }
+
+  const context = parsed[0];
+  if (typeof context.Name !== 'string' || !CONTEXT_NAME_PATTERN.test(context.Name)) {
+    refuse('docker context inspect returned malformed context metadata');
+  }
+  if (requestedContext && context.Name !== requestedContext) {
+    refuse('docker context inspect did not return the selected context');
+  }
+
+  const endpoints = context.Endpoints;
+  if (!isPlainObject(endpoints) || !isPlainObject(endpoints.docker)) {
+    refuse('selected Docker context must use a local Unix socket endpoint');
+  }
+  if (!isLocalUnixEndpoint(endpoints.docker.Host)) {
+    refuse('selected Docker context must use a local Unix socket endpoint');
+  }
+  return context.Name;
+}
+
+function resolveDockerInspectSelection(env) {
+  const dockerHost = env.DOCKER_HOST;
+  const dockerContext = env.DOCKER_CONTEXT;
+  const hostSet = typeof dockerHost === 'string' && dockerHost !== '';
+  const contextSet = typeof dockerContext === 'string' && dockerContext !== '';
+
+  if (hostSet && contextSet) {
+    refuse('ambiguous Docker daemon selection');
+  }
+  if (hostSet) {
+    if (!isLocalUnixEndpoint(dockerHost)) {
+      refuse('Docker daemon must use a local Unix socket endpoint');
+    }
+    return ['--host', dockerHost];
+  }
+
+  const resolvedContext = resolveDockerContext(env);
+  return ['--context', resolvedContext];
+}
+
 function inspectContainer(env, containerId) {
+  const selectionArgs = resolveDockerInspectSelection(env);
   let result;
   try {
     result = spawnSync(
       'docker',
-      ['inspect', '--type=container', containerId],
+      [...selectionArgs, 'inspect', '--type=container', containerId],
       {
-        env,
+        env: sanitizeDockerEnv(env),
         encoding: 'utf8',
         maxBuffer: 1024 * 1024,
         timeout: 15_000,

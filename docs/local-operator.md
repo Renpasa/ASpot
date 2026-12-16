@@ -144,11 +144,11 @@ No frontend `.env` is required: `VITE_API_BASE_URL` defaults to `http://localhos
 
 ## 5. Verify the visible UI journey
 
-1. Open `http://localhost:5173`. The map is hidden by default; the feed under **Photo Spots** shows locally served synthetic fixture cards, including **Core Journey Landscape**. Do not click **Show map**.
+1. Open `http://localhost:5173`. The map is hidden by default; the feed under **Photo Spots** shows locally served synthetic fixture photo cards with no visible card text. Do not click **Show map**.
 2. Click **Login / Register**, enter `journey.reader@example.test` / `JourneyPass123!` in the **Login to Aesthetic Spot** dialog, and click **Sign In**. The header shows `Welcome, journey_reader` and **Logout**.
-3. Click the **Core Journey Landscape** card. The photo detail dialog opens (the URL gains `?spot=<id>`), showing the photo, **Best time: Golden hour**, composition tips, and **Likes and comments** with 25 seeded comments.
+3. Click a feed card showing the landscape fixture photo (`/core-journey-fixtures/landscape-600x400.png`). The photo detail dialog opens (the URL gains `?spot=<id>`); confirm the detail title is **Core Journey Landscape**, and that it shows the photo, **Best time: Golden hour**, composition tips, and **Likes and comments** with 25 seeded comments. If a filler card with the same thumbnail opens a different title, use **Back to photos** and open another landscape fixture card.
 4. In **Likes and comments**, click **Like**: the button changes to **Unlike**, the count increments, and the status reads `You liked this photo spot.` Then enter a comment in **Add a comment** (for example `Synthetic UI comment`) and click **Post comment**: the status reads `Comment posted.` and your comment appears at the top of **Comments** under `journey_reader`.
-5. Reload the page. The `?spot=<id>` link reopens the same detail dialog (if you closed it, click **Core Journey Landscape** again). Confirm the button still reads **Unlike**, the like count is unchanged from before reload, and your comment is still listed. That persists through the real Postgres database.
+5. Reload the page. The `?spot=<id>` link reopens the same detail dialog (if you closed it, open a landscape fixture photo card again and confirm the detail title is **Core Journey Landscape**). Confirm the button still reads **Unlike**, the like count is unchanged from before reload, and your comment is still listed. That persists through the real Postgres database.
 
 ## 6. Clean up
 
