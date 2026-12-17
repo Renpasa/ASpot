@@ -43,6 +43,10 @@ export function resolveApiHost(env: NodeJS.ProcessEnv = process.env): string {
   if (raw === undefined) return DEFAULT_API_HOST;
   if (typeof raw !== 'string' || raw.length === 0) throw new Error(HOST_REFUSAL);
   if (/[\s\u0000-\u001f\u007f]/.test(raw)) throw new Error(HOST_REFUSAL);
+  // Explicit opt-in for container runtimes, where service-to-service traffic
+  // arrives on the container interface instead of loopback. Host runs keep
+  // the loopback-only default; Compose controls exposure via loopback ports.
+  if (raw === '0.0.0.0' && env.ASPOT_CONTAINER_BIND === '1') return raw;
   if (isLoopbackIpv4(raw) || isLoopbackIpv6(raw)) return raw;
   throw new Error(HOST_REFUSAL);
 }

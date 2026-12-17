@@ -49,4 +49,11 @@ describe('API listener loopback host semantics', () => {
     expect(resolveApiPort({ PORT: '' } as NodeJS.ProcessEnv)).toBe(3000);
     expect(resolveApiPort({ PORT: '4321' } as NodeJS.ProcessEnv)).toBe('4321');
   });
+
+  test('accepts 0.0.0.0 only with the explicit container opt-in', () => {
+    expect(resolveApiHost({ HOST: '0.0.0.0', ASPOT_CONTAINER_BIND: '1' } as NodeJS.ProcessEnv)).toBe('0.0.0.0');
+    expect(() => resolveApiHost({ HOST: '0.0.0.0' } as NodeJS.ProcessEnv)).toThrow('literal loopback');
+    expect(() => resolveApiHost({ HOST: '0.0.0.0', ASPOT_CONTAINER_BIND: '0' } as NodeJS.ProcessEnv)).toThrow('literal loopback');
+    expect(() => resolveApiHost({ HOST: '0.0.0.0', ASPOT_CONTAINER_BIND: 'true' } as NodeJS.ProcessEnv)).toThrow('literal loopback');
+  });
 });

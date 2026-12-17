@@ -1,15 +1,100 @@
+# ASpot full-stack practice stack (local loopback only).
+# Backend binds 0.0.0.0 inside its container only via the explicit
+# ASPOT_CONTAINER_BIND=1 opt-in (src/listener.ts); host exposure stays
+# loopback-only through the published port below. Copy .env.example to
+# .env and adjust secrets for local practice only.
+# First run: seed the disposable demo dataset from the host toolchain
+# (compose db carries the core-journey disposable labels + tmpfs):
+#   ASPOT_CORE_JOURNEY_DISPOSABLE=1 ASPOT_CORE_JOURNEY_OWNER_ID=aspot-compose-demo \
+#   ASPOT_CORE_JOURNEY_CONTAINER_ID=$(docker compose ps -q db) \
+#   DATABASE_URL=postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:55482/aspot_journey \
+#   ./backend/prisma/core-journey-db.sh
+# Real secrets live only in the gitignored local .env (see .env.example).
 services:
   db:
-    image: postgres:15-alpine
-    container_name: aspot_db
-    restart: always
+    image: postgres:16-alpine
+    restart: "no"
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mysecretpassword
-      POSTGRES_DB: aesthetic_spot
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+      POSTGRES_DB: ${POSTGRES_DB:-aspot_journey}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${DB_PORT:-55482}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data:rw,noexec,nosuid,size=256m
+    labels:
+      com.aspot.core-journey.test-only: "true"
+      com.aspot.core-journey.owner-id: "aspot-compose-demo"
+      com.aspot.core-journey.database: "aspot_journey"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-aspot_journey}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 384m
+    cpus: 1.0
+
+  backend:
+    build: ./backend
+    environment:
+      HOST: 0.0.0.0
+      ASPOT_CONTAINER_BIND: "1"
+      PORT: "4000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-change-me-local-only}@db:5432/${POSTGRES_DB:-aspot_journey}
+      JWT_SECRET: ${JWT_SECRET:-change-me-local-only}
+    ports:
+      - "127.0.0.1:${API_PORT:-55480}:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 384m
+    cpus: 1.0
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:${API_PORT:-55480}/api
+    ports:
+      - "127.0.0.1:${WEB_PORT:-55481}:80"
+    depends_on:
+      - backend
+    mem_limit: 128m
+    cpus: 0.5
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - backend
+    mem_limit: 256m
+    cpus: 0.5
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-me-local-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-55483}:3000"
+    depends_on:
+      - prometheus
+    mem_limit: 384m
+    cpus: 0.5
+
 volumes:
-  pgdata:
+  promdata:
+  grafanadata:

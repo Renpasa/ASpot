@@ -37,10 +37,33 @@ const READER = {
 };
 
 const FIXTURES = {
-  landscape: '/core-journey-fixtures/landscape-600x400.png',
-  portrait: '/core-journey-fixtures/portrait-400x600.png',
-  square: '/core-journey-fixtures/square-500x500.png',
+  landscape: '/demo-photos/01-mountain-lake.jpg',
+  portrait: '/demo-photos/portrait-forest.jpg',
+  square: '/demo-photos/square-beach.jpg',
 };
+
+// Curated real photos bundled under frontend/public/demo-photos (Unsplash
+// CDN downloads at capture time; served locally by Vite, no hotlink at demo
+// runtime). Filler cards cycle through these so the feed looks like a real
+// photo stream instead of repeated synthetic patterns.
+const DEMO_PHOTOS = [
+  '/demo-photos/01-mountain-lake.jpg',
+  '/demo-photos/02-sunlit-valley.jpg',
+  '/demo-photos/portrait-forest.jpg',
+  '/demo-photos/04-foggy-sunrise.jpg',
+  '/demo-photos/05-lake-sunset.jpg',
+  '/demo-photos/06-ocean-wave.jpg',
+  '/demo-photos/07-tropical-beach.jpg',
+  '/demo-photos/08-alpine-meadow.jpg',
+  '/demo-photos/09-green-lake.jpg',
+  '/demo-photos/10-field-sunset.jpg',
+  '/demo-photos/11-starry-peak.jpg',
+  '/demo-photos/12-canoe-lake.jpg',
+  '/demo-photos/13-mountain-river.jpg',
+  '/demo-photos/14-waterfall-bridge.jpg',
+  '/demo-photos/square-beach.jpg',
+  '/demo-photos/16-lake-cabin.jpg',
+];
 
 // This port is intentionally not listening: the request fails immediately.
 const BROKEN_PHOTO_URL = 'http://127.0.0.1:59087/broken-source.png';
@@ -97,7 +120,7 @@ async function seedCoreJourney(prisma: PrismaClient): Promise<void> {
     })),
   });
 
-  const fillerFixtures = [FIXTURES.portrait, FIXTURES.landscape, FIXTURES.square];
+  const fillerFixtures = DEMO_PHOTOS;
   await prisma.photoSpot.createMany({
     data: Array.from({ length: FILLER_COUNT }, (_, index) => ({
       user_id: index % 2 === 0 ? owner.id : reader.id,

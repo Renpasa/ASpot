@@ -159,18 +159,18 @@ export default function SpotSocialPanel({ spotId, onRequestAuth }: Props) {
   };
 
   return (
-    <section aria-labelledby="social-panel-title" className="border-t border-gray-200 p-4 sm:p-6">
-      <h3 id="social-panel-title" className="text-lg font-semibold text-gray-900">Likes and comments</h3>
+    <section aria-labelledby="social-panel-title" className="mt-5 border-t border-white/10 pt-5">
+      <h3 id="social-panel-title" className="text-lg font-semibold text-white">Likes and comments</h3>
 
-      {isLoading && <p role="status" className="mt-3 text-sm text-gray-600">Loading likes and comments…</p>}
+      {isLoading && <p role="status" className="mt-3 text-sm text-white/60">Loading likes and comments…</p>}
 
       {!isLoading && loadError && (
         <div className="mt-3">
-          <p role="alert" className="text-sm text-red-700">{loadError}</p>
+          <p role="alert" className="text-sm text-red-300">{loadError}</p>
           <button
             type="button"
             onClick={() => setReloadVersion((version) => version + 1)}
-            className="mt-2 min-h-12 rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="mt-2 min-h-12 rounded-md border border-white/25 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             Retry loading likes and comments
           </button>
@@ -185,21 +185,21 @@ export default function SpotSocialPanel({ spotId, onRequestAuth }: Props) {
               onClick={handleLike}
               disabled={isSavingLike}
               aria-pressed={social.likedByMe}
-              className="min-h-12 rounded-md border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-wait disabled:opacity-60"
+              className={`min-h-12 rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-60 ${social.likedByMe ? 'border-white bg-white text-gray-900' : 'border-white/30 text-white hover:bg-white/10'}`}
             >
               {isSavingLike ? 'Saving…' : social.likedByMe ? 'Unlike' : 'Like'}
             </button>
-            <p className="text-sm text-gray-700" aria-live="polite">
+            <p className="text-sm text-white/70" aria-live="polite">
               {social.likeCount} {social.likeCount === 1 ? 'like' : 'likes'}
             </p>
           </div>
 
           {user ? (
             <form onSubmit={handleCommentSubmit} className="mt-5 space-y-2" aria-labelledby="comment-form-title">
-              <label id="comment-form-title" htmlFor="spot-comment" className="block text-sm font-semibold text-gray-800">
+              <label id="comment-form-title" htmlFor="spot-comment" className="block text-sm font-semibold text-white">
                 Add a comment
               </label>
-              <p id="spot-comment-help" className="text-xs text-gray-600">
+              <p id="spot-comment-help" className="text-xs text-white/50">
                 Comments are limited to {COMMENT_MAX_LENGTH} characters.
               </p>
               <textarea
@@ -213,15 +213,16 @@ export default function SpotSocialPanel({ spotId, onRequestAuth }: Props) {
                 required
                 maxLength={COMMENT_MAX_LENGTH}
                 rows={3}
+                placeholder="Add a field note or comment..."
                 aria-describedby="spot-comment-help"
-                className="block min-h-24 w-full resize-y rounded-md border border-gray-400 p-3 text-base text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="block min-h-24 w-full resize-y rounded-md border border-white/20 bg-white/10 p-3 text-base text-white placeholder:text-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               />
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-gray-600">{commentText.length}/{COMMENT_MAX_LENGTH}</p>
+                <p className="text-xs text-white/50">{commentText.length}/{COMMENT_MAX_LENGTH}</p>
                 <button
                   type="submit"
                   disabled={isSubmittingComment}
-                  className="min-h-12 rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                  className="min-h-12 rounded-md bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-60"
                 >
                   {isSubmittingComment ? 'Posting…' : 'Post comment'}
                 </button>
@@ -231,26 +232,26 @@ export default function SpotSocialPanel({ spotId, onRequestAuth }: Props) {
             <button
               type="button"
               onClick={onRequestAuth}
-              className="mt-5 min-h-12 rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              className="mt-5 min-h-12 rounded-md border border-white/25 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               Log in / register to comment
             </button>
           )}
 
-          {actionError && <p role="alert" className="mt-3 text-sm text-red-700">{actionError}</p>}
-          {actionStatus && <p role="status" className="mt-3 text-sm text-green-800">{actionStatus}</p>}
+          {actionError && <p role="alert" className="mt-3 text-sm text-red-300">{actionError}</p>}
+          {actionStatus && <p role="status" className="mt-3 text-sm text-emerald-300">{actionStatus}</p>}
 
           <div className="mt-6">
-            <h4 className="text-base font-semibold text-gray-900">Comments</h4>
+            <h4 className="text-base font-semibold text-white">Comments</h4>
             {social.comments.length === 0 ? (
-              <p className="mt-3 text-sm text-gray-600">No comments yet.</p>
+              <p className="mt-3 text-sm text-white/50">No comments yet.</p>
             ) : (
               <ul className="mt-3 space-y-3">
                 {social.comments.map((comment) => (
-                  <li key={comment.id} className="flex items-start justify-between gap-4 border-b border-gray-100 pb-3">
+                  <li key={comment.id} className="flex items-start justify-between gap-4 border-b border-white/10 pb-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-gray-800">{comment.author.username}</p>
-                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700">{comment.content}</p>
+                      <p className="text-sm font-semibold text-white">{comment.author.username}</p>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-white/75">{comment.content}</p>
                     </div>
                     {user?.id === comment.author.id && (
                       <button
@@ -258,7 +259,7 @@ export default function SpotSocialPanel({ spotId, onRequestAuth }: Props) {
                         onClick={() => handleDeleteComment(comment)}
                         disabled={deletingCommentId !== null}
                         aria-label={`Delete comment ${comment.id}`}
-                        className="min-h-12 shrink-0 rounded-md px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-wait disabled:opacity-60"
+                        className="min-h-12 shrink-0 rounded-md px-3 py-2 text-sm font-semibold text-red-300 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-60"
                       >
                         {deletingCommentId === comment.id ? 'Deleting…' : 'Delete'}
                       </button>
@@ -273,7 +274,7 @@ export default function SpotSocialPanel({ spotId, onRequestAuth }: Props) {
                 type="button"
                 onClick={handleLoadMore}
                 disabled={isLoadingMore}
-                className="mt-4 min-h-12 rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-wait disabled:opacity-60"
+                className="mt-4 min-h-12 rounded-md border border-white/25 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-60"
               >
                 {isLoadingMore ? 'Loading comments…' : 'Load more comments'}
               </button>

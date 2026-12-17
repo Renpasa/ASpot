@@ -18,7 +18,7 @@ const SCENARIOS = {
     email: 'journey.reader@example.test',
     password: 'JourneyPass123!',
     spotTitle: 'Core Journey Landscape',
-    expectedPhotoUrl: '/core-journey-fixtures/landscape-600x400.png',
+    expectedPhotoUrl: '/demo-photos/01-mountain-lake.jpg',
   },
   'pre-social-compat': {
     ownerUsername: PRESOCIAL_FIXTURE.username,

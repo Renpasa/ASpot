@@ -70,3 +70,12 @@ jobs:
 
       - name: Build
         run: pnpm run build
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate Compose file
+        run: docker compose config -q

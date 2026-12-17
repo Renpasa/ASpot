@@ -49,7 +49,10 @@ export default function MapPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedSpot, setSelectedSpot] = useState<PhotoSpot | null>(null);
   const [markerScrollRequest, setMarkerScrollRequest] = useState<{ spotId: number } | null>(null);
-  const [isMapVisible, setIsMapVisible] = useState(false);
+  // The map is the core of ASpot (where each photo was taken), so show it by
+  // default on desktop-sized viewports instead of hiding it behind a toggle.
+  const [isMapVisible, setIsMapVisible] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
+  const [focusedSpot, setFocusedSpot] = useState<PhotoSpot | null>(null);
   const [hoveredSpotId, setHoveredSpotId] = useState<number | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   // Creation state
@@ -61,6 +64,7 @@ export default function MapPage() {
 
   const selectSpot = useCallback((spot: PhotoSpot | null) => {
     setSelectedSpot(spot);
+    if (spot) setFocusedSpot(spot);
     const current = readSpotParam();
     if (!spot) {
       if (current.present) writeSpotParam(null, 'replace');
@@ -236,16 +240,31 @@ export default function MapPage() {
   const handleMarkerClick = useCallback((spot: PhotoSpot) => {
     if (isCreatingMode) {
       setNewSpotLocation({ lat: spot.lat, lng: spot.lng });
-    } else {
+    } else if (focusedSpot?.id === spot.id) {
+      // Second click on the already map-focused spot opens its detail.
       setMarkerScrollRequest({ spotId: spot.id });
       selectSpot(spot);
+    } else {
+      // First click only focuses the map on this photo's location.
+      setFocusedSpot(spot);
+      setIsMapVisible(true);
+      setMarkerScrollRequest({ spotId: spot.id });
+      selectSpot(null);
     }
-  }, [isCreatingMode, selectSpot]);
+  }, [isCreatingMode, selectSpot, focusedSpot]);
 
   const handleCardSelect = useCallback((spot: PhotoSpot) => {
     setMarkerScrollRequest(null);
-    selectSpot(spot);
-  }, [selectSpot]);
+    if (focusedSpot?.id === spot.id) {
+      // Second click on the already map-focused card opens the full photo.
+      selectSpot(spot);
+    } else {
+      // First click jumps the map to this photo's location only.
+      setFocusedSpot(spot);
+      setIsMapVisible(true);
+      selectSpot(null);
+    }
+  }, [selectSpot, focusedSpot]);
 
   const handleDetailClose = useCallback(() => {
     setMarkerScrollRequest(null);
@@ -256,6 +275,18 @@ export default function MapPage() {
     handleDetailClose();
     setIsAuthModalOpen(true);
   }, [handleDetailClose]);
+
+  const handleShowOnMap = useCallback((spot: PhotoSpot) => {
+    setFocusedSpot(spot);
+    setIsMapVisible(true);
+  }, []);
+
+  const centerSpot = selectedSpot ?? focusedSpot;
+  const hasGoogleMapKey = Boolean(import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
+  const mapCenter = centerSpot ?? { lat: 25.033, lng: 121.5654 };
+  // Without a JS API key, the keyless Google Maps embed still shows where the
+  // selected photo was taken; with a key, the interactive map above is used.
+  const mapEmbedUrl = `https://maps.google.com/maps?q=${mapCenter.lat},${mapCenter.lng}&z=15&output=embed`;
 
   return (
     <div className="flex flex-col h-screen w-full overflow-hidden">
@@ -287,14 +318,14 @@ export default function MapPage() {
       />
 
       <div className={`flex flex-1 min-h-0 ${isMapVisible ? 'flex-col-reverse md:flex-row' : ''}`}>
-        <main className={`min-h-0 bg-gray-50 overflow-y-auto ${isMapVisible ? 'w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px]' : 'w-full flex-1'}`}>
+        <main className={`min-h-0 bg-[#0e1013] overflow-y-auto ${isMapVisible ? 'w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px]' : 'w-full flex-1'}`}>
           {!isCreatingMode && (
-            <div className="flex justify-end px-4 pt-4">
+            <div className="flex justify-end bg-[#0e1013] px-4 pt-4">
               <button
                 type="button"
                 onClick={() => setIsMapVisible(visible => !visible)}
                 aria-pressed={isMapVisible}
-                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="rounded-md border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
               >
                 {isMapVisible ? 'Hide map' : 'Show map'}
               </button>
@@ -309,12 +340,12 @@ export default function MapPage() {
             />
           ) : (
             <>
-              {loading && <div className="p-8 text-center text-gray-500">Loading spots...</div>}
-              {error && <div className="p-8 text-center text-red-500">{error}</div>}
+              {loading && <div className="p-8 text-center text-white/60">Loading spots...</div>}
+              {error && <div className="p-8 text-center text-red-300">{error}</div>}
               {!loading && !error && (
                 <SpotList
                   spots={spots}
-                  selectedSpot={selectedSpot}
+                  selectedSpot={centerSpot}
                   onSelectSpot={handleCardSelect}
                   hoveredSpotId={hoveredSpotId}
                   onHoverSpot={setHoveredSpotId}
@@ -333,6 +364,7 @@ export default function MapPage() {
                 : "Click on the map to select a spot location"}
             </div>
           )}
+          {hasGoogleMapKey ? (
           <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}>
             <Map
               defaultCenter={{ lat: 25.0330, lng: 121.5654 }}
@@ -343,7 +375,7 @@ export default function MapPage() {
               onClick={handleMapClick}
               style={{ cursor: isCreatingMode ? 'crosshair' : 'default' }}
             >
-              <MapInteractivity selectedSpot={selectedSpot} />
+              <MapInteractivity selectedSpot={centerSpot} />
 
               <MarkersWithClustering
                 spots={spots}
@@ -367,6 +399,23 @@ export default function MapPage() {
               )}
             </Map>
           </APIProvider>
+          ) : (
+            <div className="flex h-full w-full flex-col bg-[#0e1013]">
+              <iframe
+                title="Map showing where the selected photo was taken"
+                className="min-h-0 w-full flex-1 border-0"
+                src={mapEmbedUrl}
+                loading="lazy"
+              />
+              <p className="px-4 py-2 text-sm text-white/70">
+                {isCreatingMode
+                  ? 'Add a Google Maps API key (VITE_GOOGLE_MAPS_API_KEY) to pick a location on the map.'
+                  : centerSpot
+                    ? `${centerSpot.title} · ${centerSpot.lat.toFixed(6)}, ${centerSpot.lng.toFixed(6)}`
+                    : 'Select a photo to see where it was taken.'}
+              </p>
+            </div>
+          )}
         </div>
         )}
       </div>
@@ -377,8 +426,11 @@ export default function MapPage() {
       />
       <SpotDetailDialog
         spot={selectedSpot}
+        spots={spots}
         onClose={handleDetailClose}
         onRequestAuth={handleSocialAuthRequest}
+        onNavigateSpot={selectSpot}
+        onShowOnMap={handleShowOnMap}
       />
     </div>
   );

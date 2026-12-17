@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Backend listens on container port 4000 (explicit ASPOT_CONTAINER_BIND
+  # opt-in in src/listener.ts; host exposure is the loopback publish only).
+  - job_name: aspot-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:4000"]
