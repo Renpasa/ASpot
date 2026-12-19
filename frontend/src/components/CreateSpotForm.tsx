@@ -190,22 +190,22 @@ export default function CreateSpotForm({
   const busy = isSubmitting || isUploading;
 
   return (
-    <div className="p-6 h-full flex flex-col bg-white">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800">新增拍攝地點</h2>
+    <div className="p-6 h-full flex flex-col bg-ink text-cream">
+      <h2 className="font-display text-[28px] font-semibold mb-6 text-cream">新增拍攝地點</h2>
 
       {error && (
-        <div className="bg-red-50 text-red-500 p-3 rounded mb-4 text-sm" role="alert">
+        <div className="bg-red-500/10 border border-red-400/30 text-red-200 p-3 rounded-xl mb-4 text-sm" role="alert">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="flex-1 flex flex-col gap-5 overflow-y-auto">
         <div>
-          <span className="block text-sm font-medium text-gray-700 mb-2">
+          <span className="block text-xs font-bold uppercase tracking-[0.12em] text-taupe mb-2">
             照片是在哪裡拍的？在地圖上點一下（圖釘可以拖動微調）
           </span>
           <LocationPicker value={location} onChange={setLocation} />
-          <p className={`text-sm mt-2 ${location ? 'text-gray-500' : 'text-gray-700 font-medium'}`}>
+          <p className={`text-sm mt-2 ${location ? 'text-taupe' : 'text-cream font-medium'}`}>
             {location
               ? `位置已選好：${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
               : '還沒選位置——在地圖上點一下就好，不用打任何數字。'}
@@ -213,7 +213,7 @@ export default function CreateSpotForm({
         </div>
 
         <div>
-          <span className="block text-sm font-medium text-gray-700 mb-2">照片</span>
+          <span className="block text-xs font-bold uppercase tracking-[0.12em] text-taupe mb-2">照片</span>
           <input
             ref={fileInputRef}
             id="spotPhotoFile"
@@ -228,7 +228,7 @@ export default function CreateSpotForm({
           {!photoSource && !localPreview ? (
             <label
               htmlFor="spotPhotoFile"
-              className="flex cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-gray-300 px-4 py-6 text-gray-700 hover:border-blue-500 hover:text-blue-600"
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-6 text-cream/80 hover:border-brand/60 hover:text-brand"
             >
               <span aria-hidden="true" className="text-xl">📷</span>
               <span>{isUploading ? '上傳中…' : '從相機 / 相簿選擇照片'}</span>
@@ -240,24 +240,24 @@ export default function CreateSpotForm({
                   data-testid="spot-photo-preview"
                   src={previewSrc}
                   alt="選好的照片預覽"
-                  className="h-24 w-24 rounded-md object-cover border border-gray-200"
+                  className="h-24 w-24 rounded-xl object-cover border border-white/10"
                 />
               )}
               <div className="flex flex-col gap-2">
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-taupe">
                   {isUploading ? '上傳中…' : fileName || '照片已選好'}
                 </span>
                 <div className="flex gap-2">
                   <label
                     htmlFor="spotPhotoFile"
-                    className="cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                    className="cursor-pointer rounded-full border border-white/15 px-3 py-1.5 text-sm text-cream/80 hover:bg-white/5"
                   >
                     換一張
                   </label>
                   <button
                     type="button"
                     onClick={handleRemovePhoto}
-                    className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                    className="rounded-full border border-white/15 px-3 py-1.5 text-sm text-cream/80 hover:bg-white/5"
                   >
                     移除
                   </button>
@@ -266,7 +266,7 @@ export default function CreateSpotForm({
             </div>
           )}
           <details className="mt-3">
-            <summary className="cursor-pointer text-sm text-gray-500">
+            <summary className="cursor-pointer text-sm text-taupe">
               進階：貼上圖片網址
             </summary>
             <input
@@ -281,14 +281,14 @@ export default function CreateSpotForm({
                   setLocalPreview('');
                 }
               }}
-              className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="mt-2 w-full px-4 py-2.5 bg-ink-soft border border-white/10 rounded-xl text-cream placeholder:text-taupe/60 focus:outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/25"
               placeholder="https://example.com/photo.jpg"
             />
           </details>
         </div>
 
         <div>
-          <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="title" className="block text-xs font-bold uppercase tracking-[0.12em] text-taupe mb-2">
             名稱（沒填會自動用照片檔名）
           </label>
           <input
@@ -296,13 +296,13 @@ export default function CreateSpotForm({
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full px-4 py-2.5 bg-ink-soft border border-white/10 rounded-xl text-cream placeholder:text-taupe/60 focus:outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/25"
             placeholder="例：台北 101 日落"
           />
         </div>
 
         <div>
-          <label htmlFor="bestTime" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="bestTime" className="block text-xs font-bold uppercase tracking-[0.12em] text-taupe mb-2">
             最佳拍攝時間（可以不填）
           </label>
           <input
@@ -310,13 +310,13 @@ export default function CreateSpotForm({
             type="text"
             value={bestTime}
             onChange={(e) => setBestTime(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full px-4 py-2.5 bg-ink-soft border border-white/10 rounded-xl text-cream placeholder:text-taupe/60 focus:outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/25"
             placeholder="例：黃金時刻、清晨"
           />
         </div>
 
         <div>
-          <label htmlFor="compositionTips" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="compositionTips" className="block text-xs font-bold uppercase tracking-[0.12em] text-taupe mb-2">
             拍攝小技巧（可以不填）
           </label>
           <textarea
@@ -324,7 +324,7 @@ export default function CreateSpotForm({
             rows={3}
             value={compositionTips}
             onChange={(e) => setCompositionTips(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+            className="w-full px-4 py-2.5 bg-ink-soft border border-white/10 rounded-xl text-cream placeholder:text-taupe/60 focus:outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/25 resize-none"
             placeholder="例：把地平線放在下三分之一…"
           />
         </div>
@@ -334,14 +334,14 @@ export default function CreateSpotForm({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
+            className="flex-1 px-4 py-2.5 border border-white/15 text-cream/80 rounded-full hover:bg-white/5 transition-colors disabled:opacity-50"
           >
             取消
           </button>
           <button
             type="submit"
             disabled={busy || !location || !photoSource}
-            className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 flex justify-center items-center"
+            className="flex-1 px-4 py-2.5 bg-brand text-ink-deep font-bold rounded-full hover:bg-brand-hover transition-colors disabled:opacity-50 flex justify-center items-center"
           >
             {isSubmitting ? '儲存中…' : isUploading ? '上傳中…' : '儲存這個地點'}
           </button>

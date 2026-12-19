@@ -297,14 +297,14 @@ export default function MapPage() {
         }
       `}</style>
       {showSuccessToast && (
-        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-green-500 text-white px-6 py-3 rounded shadow-lg font-medium transition-opacity flex items-center gap-3">
+        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-brand text-ink-deep px-6 py-3 rounded-full shadow-lg font-bold transition-opacity flex items-center gap-3">
           <span>Spot successfully created!</span>
           {createdSpot && (
             <button
               type="button"
               data-testid="share-created-spot"
               onClick={handleCopyCreatedSpotLink}
-              className="px-2 py-1 rounded bg-white/20 hover:bg-white/30 text-sm font-semibold transition-colors whitespace-nowrap"
+              className="px-3 py-1 rounded-full bg-ink-deep/15 hover:bg-ink-deep/25 text-sm font-bold transition-colors whitespace-nowrap"
             >
               {createdCopyState === 'copied' ? 'Link copied!' : createdCopyState === 'failed' ? 'Copy failed' : 'Copy link'}
             </button>
@@ -318,9 +318,9 @@ export default function MapPage() {
       />
 
       <div className={`flex flex-1 min-h-0 ${isMapVisible ? 'flex-col-reverse md:flex-row' : ''}`}>
-        <main className={`min-h-0 bg-[#0e1013] overflow-y-auto ${isMapVisible ? 'w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px]' : 'w-full flex-1'}`}>
+        <main className={`min-h-0 bg-ink overflow-y-auto ${isMapVisible ? 'w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px]' : 'w-full flex-1'}`}>
           {!isCreatingMode && (
-            <div className="flex justify-end bg-[#0e1013] px-4 pt-4">
+            <div className="flex justify-end bg-ink px-4 pt-4">
               <button
                 type="button"
                 onClick={() => setIsMapVisible(visible => !visible)}
@@ -400,7 +400,7 @@ export default function MapPage() {
             </Map>
           </APIProvider>
           ) : (
-            <div className="flex h-full w-full flex-col bg-[#0e1013]">
+            <div className="flex h-full w-full flex-col bg-ink">
               <iframe
                 title="Map showing where the selected photo was taken"
                 className="min-h-0 w-full flex-1 border-0"

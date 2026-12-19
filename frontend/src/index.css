@@ -7,3 +7,9 @@ html, body, #root {
   margin: 0;
   padding: 0;
 }
+
+@layer base {
+  body {
+    @apply bg-ink text-cream font-sans antialiased;
+  }
+}

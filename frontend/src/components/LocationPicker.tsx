@@ -112,7 +112,7 @@ export default function LocationPicker({ value, onChange }: LocationPickerProps)
         data-testid="location-picker"
         role="application"
         aria-label="在地圖上點一下選擇照片拍攝位置"
-        className="h-56 w-full rounded-md border border-gray-300"
+        className="h-56 w-full rounded-xl border border-white/10"
       />
     </div>
   );
