@@ -195,6 +195,6 @@ The GitHub Actions workflow at `.github/workflows/main.yml` runs on pull request
 
 ## Notes and License
 
-- No repository-level `LICENSE` file has been selected. `backend/package.json` contains an `ISC` field, but that is not a substitute for a repository license; treat licensing as undecided until a license is added.
+- This repository is licensed under the MIT License. See `LICENSE` for the full text.
 - The local Docker Compose credentials and example environment values are for development only.
 - Environment files are ignored by Git; do not commit real credentials or API keys.
