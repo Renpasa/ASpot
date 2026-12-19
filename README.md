@@ -133,7 +133,7 @@ Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
 
 ## API
 
-Base URL: `http://localhost:3000/api` unless `VITE_API_BASE_URL` is overridden.
+API routes use `http://localhost:3000/api` unless `VITE_API_BASE_URL` is overridden. The liveness check is served at the server root, `http://localhost:3000/health`.
 
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
