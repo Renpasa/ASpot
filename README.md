@@ -1,71 +1,200 @@
 # ASpot
 
-Photo-spot sharing app: browse photography spots on a map, add new spots with photos and location tips.
+[![CI](https://github.com/Renpasa/ASpot/actions/workflows/main.yml/badge.svg)](https://github.com/Renpasa/ASpot/actions/workflows/main.yml)
+![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-336791?logo=postgresql&logoColor=white)
+
+A photo-spot sharing application for discovering composition ideas on a map. Users can browse spots without an account, then sign in to add, edit, and share their own locations.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [API](#api)
+- [Project Structure](#project-structure)
+- [Testing and CI](#testing-and-ci)
+- [Notes and License](#notes-and-license)
+
+## Overview
+
+ASpot is a full-stack web application composed of a React single-page frontend and an Express REST API backed by PostgreSQL. The frontend combines a scrollable photo-spot list with an interactive Google Map; the backend handles authentication, ownership checks, image URL validation, and persistence through Prisma.
 
 ## Features
 
-- Split map and list view (stacked on mobile) with marker clustering and map panning to the selected spot.
-- Add spots by clicking the map, filling in a photo URL, title, best time, and composition tips.
-- Public spot browsing; JWT-authenticated create, update, and delete operations.
-- Shareable spot deep links using `?spot=<id>` and a copy-link action.
+- Split map and list view, with stacked layout on smaller screens.
+- Google Maps marker clustering and map panning to the selected spot.
+- Add a spot by clicking the map and entering a photo URL, title, best time, and composition tips.
+- Public browse and detail views; registration and login with email and password.
+- JWT-authenticated create, update, and delete operations with owner-only editing.
+- Shareable spot links using `?spot=<id>` and a copy-link action.
+- Image URL validation and request validation on the API.
+- Ready-to-run local PostgreSQL service through Docker Compose.
 
-## Stack
+## Architecture
 
-- **Frontend**: React + TypeScript (Vite), Tailwind CSS, `@vis.gl/react-google-maps` with marker clustering, Axios. Package manager: `pnpm`.
-- **Backend**: Node.js + Express (TypeScript), PostgreSQL via Prisma, JWT auth, bcrypt password hashing. Package manager: `pnpm`.
-- **CI**: `.github/workflows/main.yml` runs backend checks (install, Prisma generate, test, build) and frontend checks (install, lint, build) on pull requests to `main`.
+```mermaid
+flowchart LR
+    Browser["React SPA<br/>(Vite + TypeScript)"] -->|Axios + Bearer JWT| API["Express REST API"]
+    Browser -->|Google Maps JS API| Maps["Google Maps"]
+    API --> Prisma["Prisma Client"]
+    Prisma --> DB[(PostgreSQL 15)]
+```
 
-## Repository layout
+## Tech Stack
 
-- `frontend/` — React SPA. Entry `src/main.tsx` → `src/App.tsx` → `src/pages/MapPage.tsx`.
-- `backend/` — Express API. Entry `src/server.ts`, routes in `src/routes/`, Prisma schema in `backend/prisma/schema.prisma`.
-- `docker-compose.yml` — local PostgreSQL (`postgres:15-alpine`).
-- `frontend/src/components/` — map clustering, spot list/detail, auth modal, and create-spot form.
-- `docs/restoration/v1/` — restoration and Care Loop ledger history.
+| Layer | Tools |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Axios, `@vis.gl/react-google-maps`, marker clustering |
+| Backend | Node.js, Express, TypeScript, Prisma, PostgreSQL, JWT, bcryptjs |
+| Tooling | pnpm, Jest, Supertest, ESLint, GitHub Actions |
+| Local database | PostgreSQL 15 via Docker Compose |
 
-## API
+## Getting Started
 
-Base URL defaults to `http://localhost:3000/api` (override with `VITE_API_BASE_URL`).
+### Prerequisites
 
-- `GET /health` — liveness check.
-- `POST /api/auth/register`, `POST /api/auth/login` — JWT auth.
-- `GET /api/spots`, `GET /api/spots/:id` — public spot listing/detail.
-- `POST /api/spots`, `PUT /api/spots/:id`, `DELETE /api/spots/:id` — authenticated (Bearer JWT).
+- Node.js 20 or newer
+- pnpm 10
+- Docker (for the local PostgreSQL service) or a running PostgreSQL 15 instance
 
-## Local development
+### 1. Clone and configure
 
-Prerequisites: Node.js 20, `pnpm` 10, PostgreSQL (or Docker).
+```sh
+git clone https://github.com/Renpasa/ASpot.git
+cd ASpot
 
-Backend:
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+Set `JWT_SECRET`, `DATABASE_URL`, and `VITE_GOOGLE_MAPS_API_KEY` in the two `.env` files.
+
+### 2. Start PostgreSQL
+
+```sh
+docker compose up -d
+```
+
+The included development database uses:
+
+```text
+postgresql://postgres:mysecretpassword@localhost:5432/aesthetic_spot?schema=public
+```
+
+Change the password for any shared or non-local environment.
+
+### 3. Start the API
 
 ```sh
 cd backend
-cp .env.example .env   # fill in DATABASE_URL, JWT_SECRET, GOOGLE_MAPS_API_KEY
 pnpm install
-npx prisma generate
-npx prisma migrate dev # or `npx prisma db push` for a quick start
+pnpm exec prisma generate
+pnpm exec prisma db push
 pnpm dev
 ```
 
-Frontend:
+The API listens on `PORT` (default `3000`). `backend/prisma/seed.ts` contains optional demo records and a test account for local exploration.
+
+### 4. Start the frontend
+
+In a second terminal:
 
 ```sh
 cd frontend
-cp .env.example .env   # fill in VITE_GOOGLE_MAPS_API_KEY
 pnpm install
 pnpm dev
 ```
 
-Or start Postgres via `docker-compose up -d` from the repo root.
+Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
 
-## Checks
+## Environment Variables
 
-```sh
-cd backend && pnpm test && pnpm run build
-cd frontend && pnpm run lint && pnpm run build
+### Backend (`backend/.env`)
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `PORT` | No | `3000` | API port |
+| `DATABASE_URL` | Yes | — | PostgreSQL connection string used by Prisma |
+| `JWT_SECRET` | Yes | — | Secret used to sign JWT access tokens; the API refuses to start without it |
+| `GOOGLE_MAPS_API_KEY` | No | — | Present in the example file; current backend code does not read it |
+
+### Frontend (`frontend/.env`)
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `VITE_GOOGLE_MAPS_API_KEY` | Yes | — | Browser key for the Google Maps JavaScript API |
+| `VITE_API_BASE_URL` | No | `http://localhost:3000/api` | Base URL for API requests |
+
+## API
+
+Base URL: `http://localhost:3000/api` unless `VITE_API_BASE_URL` is overridden.
+
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public | Liveness check; returns `{ "status": "ok" }` |
+| `POST` | `/api/auth/register` | Public | Register with `username`, `email`, and `password` |
+| `POST` | `/api/auth/login` | Public | Log in with `email` and `password`; returns a JWT and user |
+| `GET` | `/api/spots` | Public | List spots; accepts optional bounding-box query parameters `ne_lat`, `sw_lat`, `ne_lng`, `sw_lng` |
+| `GET` | `/api/spots/:id` | Public | Get one spot with its owner username |
+| `POST` | `/api/spots` | Bearer JWT | Create a spot |
+| `PUT` | `/api/spots/:id` | Bearer JWT | Update a spot owned by the authenticated user |
+| `DELETE` | `/api/spots/:id` | Bearer JWT | Delete a spot owned by the authenticated user |
+
+## Project Structure
+
+```text
+ASpot/
+├── .github/workflows/main.yml   # CI checks for backend and frontend
+├── backend/
+│   ├── prisma/
+│   │   ├── schema.prisma        # User and PhotoSpot models
+│   │   └── seed.ts              # Optional local demo data
+│   ├── src/
+│   │   ├── controllers/         # Auth and spot handlers
+│   │   ├── middlewares/         # JWT authentication
+│   │   ├── routes/              # /api/auth and /api/spots
+│   │   ├── utils/               # Validation helpers
+│   │   ├── app.ts               # Express app and route mounting
+│   │   └── server.ts            # HTTP server entry point
+│   └── src/__tests__/           # Jest test suite
+├── frontend/
+│   └── src/
+│       ├── api/                 # Axios client and request helpers
+│       ├── components/          # Map, spot detail, forms, and auth modal
+│       ├── context/             # Authentication state
+│       ├── pages/               # MapPage
+│       └── types/               # Shared frontend types
+├── docs/restoration/v1/         # Design and restoration notes
+└── docker-compose.yml           # Local PostgreSQL service
 ```
 
-## Notes
+## Testing and CI
 
-- No repository license has been chosen. `backend/package.json` contains a `"license": "ISC"` field, but there is no `LICENSE` file; treat licensing as undecided until the maintainer resolves it.
-- `Agent.md` records contributor working rules (pnpm-only, branch and CI conventions).
+Run locally:
+
+```sh
+cd backend
+pnpm test
+pnpm run build
+
+cd ../frontend
+pnpm run lint
+pnpm run build
+```
+
+The GitHub Actions workflow at `.github/workflows/main.yml` runs on pull requests to `main`:
+
+- Backend: install dependencies, generate Prisma client, run Jest tests, and build.
+- Frontend: install dependencies, run ESLint, and build with Vite.
+
+## Notes and License
+
+- No repository-level `LICENSE` file has been selected. `backend/package.json` contains an `ISC` field, but that is not a substitute for a repository license; treat licensing as undecided until a license is added.
+- The local Docker Compose credentials and example environment values are for development only.
+- Environment files are ignored by Git; do not commit real credentials or API keys.
