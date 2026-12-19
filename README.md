@@ -2,6 +2,13 @@
 
 Photo-spot sharing app: browse photography spots on a map, add new spots with photos and location tips.
 
+## Features
+
+- Split map and list view (stacked on mobile) with marker clustering and map panning to the selected spot.
+- Add spots by clicking the map, filling in a photo URL, title, best time, and composition tips.
+- Public spot browsing; JWT-authenticated create, update, and delete operations.
+- Shareable spot deep links using `?spot=<id>` and a copy-link action.
+
 ## Stack
 
 - **Frontend**: React + TypeScript (Vite), Tailwind CSS, `@vis.gl/react-google-maps` with marker clustering, Axios. Package manager: `pnpm`.
@@ -13,6 +20,7 @@ Photo-spot sharing app: browse photography spots on a map, add new spots with ph
 - `frontend/` — React SPA. Entry `src/main.tsx` → `src/App.tsx` → `src/pages/MapPage.tsx`.
 - `backend/` — Express API. Entry `src/server.ts`, routes in `src/routes/`, Prisma schema in `backend/prisma/schema.prisma`.
 - `docker-compose.yml` — local PostgreSQL (`postgres:15-alpine`).
+- `frontend/src/components/` — map clustering, spot list/detail, auth modal, and create-spot form.
 - `docs/restoration/v1/` — restoration and Care Loop ledger history.
 
 ## API
