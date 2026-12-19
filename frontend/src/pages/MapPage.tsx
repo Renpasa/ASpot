@@ -357,7 +357,7 @@ export default function MapPage() {
         </main>
         {isMapVisible && (
         <div className="w-full h-1/2 min-w-0 md:h-auto md:w-2/3 md:flex-1 relative">
-          {isCreatingMode && (
+          {isCreatingMode && hasGoogleMapKey && (
             <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10 bg-blue-600 text-white px-6 py-3 rounded-full shadow-lg font-medium pointer-events-none transition-all text-center">
               {newSpotLocation 
                 ? "Location selected. Complete the form to create your spot."
@@ -409,7 +409,7 @@ export default function MapPage() {
               />
               <p className="px-4 py-2 text-sm text-white/70">
                 {isCreatingMode
-                  ? 'Add a Google Maps API key (VITE_GOOGLE_MAPS_API_KEY) to pick a location on the map.'
+                  ? '在左邊的地圖上點一下選位置，圖釘可以拖動微調；不用 Google 金鑰也能完成。'
                   : centerSpot
                     ? `${centerSpot.title} · ${centerSpot.lat.toFixed(6)}, ${centerSpot.lng.toFixed(6)}`
                     : 'Select a photo to see where it was taken.'}

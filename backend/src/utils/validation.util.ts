@@ -69,3 +69,16 @@ export function isValidImageUrl(url: string): boolean {
     return false;
   }
 }
+
+/**
+ * A spot photo is either an external image URL (isValidImageUrl) or a
+ * locally uploaded photo served by this server at /uploads/<file>
+ * (see POST /api/uploads). The uploaded form is a single flat filename:
+ * no directories, traversal, or query strings.
+ */
+export function isValidPhotoSource(value: string): boolean {
+  if (typeof value === 'string' && /^\/uploads\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)) {
+    return true;
+  }
+  return isValidImageUrl(value);
+}

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../db';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { isValidImageUrl } from '../utils/validation.util';
+import { isValidImageUrl, isValidPhotoSource } from '../utils/validation.util';
 
 export const getSpots = async (req: Request, res: Response) => {
   try {
@@ -100,7 +100,7 @@ export const createSpot = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Invalid longitude' });
     }
 
-    if (!isValidImageUrl(photo_url)) {
+    if (!isValidPhotoSource(photo_url)) {
       return res.status(400).json({ error: 'Please provide a valid image URL (must start with http/https and not be a non-image file type).' });
     }
 
@@ -181,7 +181,7 @@ export const updateSpot = async (req: AuthRequest, res: Response) => {
       updateData.title = title.trim();
     }
     if (photo_url !== undefined) {
-      if (!isValidImageUrl(photo_url)) {
+      if (!isValidPhotoSource(photo_url)) {
         return res.status(400).json({ error: 'Please provide a valid image URL (must start with http/https and not be a non-image file type).' });
       }
       updateData.photo_url = photo_url;

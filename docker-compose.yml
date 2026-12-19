@@ -44,6 +44,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-local-only}
     ports:
       - "127.0.0.1:${API_PORT:-55480}:4000"
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -96,5 +98,6 @@ services:
     cpus: 0.5
 
 volumes:
+  uploads:
   promdata:
   grafanadata:

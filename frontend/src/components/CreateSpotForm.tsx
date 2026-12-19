@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CreateSpotPayload } from '../types';
-import { isValidImageUrl } from '../utils/validation.util';
+import { isValidPhotoSource } from '../utils/validation.util';
+import LocationPicker, { type PickedLocation } from './LocationPicker';
+import api from '../api/client';
 
 interface CreateSpotFormProps {
   initialLat?: number;
@@ -9,133 +11,299 @@ interface CreateSpotFormProps {
   onCancel: () => void;
 }
 
+const MAX_PHOTO_DIMENSION = 1600;
+
+/**
+ * Re-encode the chosen photo at a sane size before upload. Besides keeping
+ * payloads small, drawing to canvas strips EXIF metadata (including the
+ * phone's GPS trail) instead of publishing it with the photo.
+ */
+async function fileToDownscaledDataUrl(file: File): Promise<string> {
+  let width = 0;
+  let height = 0;
+  let draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void = () => undefined;
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    width = bitmap.width;
+    height = bitmap.height;
+    draw = (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h);
+  } catch {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const { promise: imageLoaded, resolve, reject } = Promise.withResolvers<HTMLImageElement>();
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('unreadable image'));
+      el.src = objectUrl;
+      const img = await imageLoaded;
+      width = img.naturalWidth;
+      height = img.naturalHeight;
+      draw = (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  if (!width || !height) {
+    throw new Error('unreadable image');
+  }
+
+  const scale = Math.min(1, MAX_PHOTO_DIMENSION / Math.max(width, height));
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('unreadable image');
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  draw(ctx, w, h);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+function titleFromFileName(fileName: string): string {
+  return fileName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+}
+
 export default function CreateSpotForm({
   initialLat,
   initialLng,
   onSubmit,
   onCancel,
 }: CreateSpotFormProps) {
+  const [location, setLocation] = useState<PickedLocation | null>(
+    initialLat !== undefined && initialLng !== undefined
+      ? { lat: initialLat, lng: initialLng }
+      : null,
+  );
   const [title, setTitle] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [photoSource, setPhotoSource] = useState('');
+  const [localPreview, setLocalPreview] = useState('');
+  const [fileName, setFileName] = useState('');
   const [bestTime, setBestTime] = useState('');
   const [compositionTips, setCompositionTips] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // A click on the main Google map (MapPage) can also seed the location.
+  useEffect(() => {
+    if (initialLat !== undefined && initialLng !== undefined) {
+      setLocation({ lat: initialLat, lng: initialLng });
+    }
+  }, [initialLat, initialLng]);
+
+  // Revoke the temporary preview URL on unmount.
+  useEffect(() => {
+    return () => {
+      if (localPreview) {
+        URL.revokeObjectURL(localPreview);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handlePhotoFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+    setError('');
+    const previewUrl = URL.createObjectURL(file);
+    setLocalPreview(previewUrl);
+    setFileName(file.name);
+    setIsUploading(true);
+    try {
+      const dataUrl = await fileToDownscaledDataUrl(file);
+      const response = await api.post<{ url: string }>('/uploads', { dataUrl });
+      setPhotoSource(response.data.url);
+    } catch {
+      setLocalPreview('');
+      setFileName('');
+      setPhotoSource('');
+      setError('照片上傳失敗，請換一張 JPG / PNG 照片再試一次。');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    if (localPreview) {
+      URL.revokeObjectURL(localPreview);
+    }
+    setLocalPreview('');
+    setFileName('');
+    setPhotoSource('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (initialLat === undefined || initialLng === undefined) {
-      setError('Please select a location on the map first.');
+    if (!location) {
+      setError('先在地圖上點一下，告訴我們這張照片是在哪裡拍的。');
       return;
     }
 
     const strippedTitle = title.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
-
-    if (!strippedTitle) {
-      setError('Title cannot be empty or whitespace only.');
-      return;
-    }
-    
-    if (!photoUrl.trim()) {
-      setError('Photo URL is required.');
+    const finalTitle = strippedTitle || titleFromFileName(fileName);
+    if (!finalTitle) {
+      setError('幫這張照片取個名字，或先選一張照片（會自動用檔名）。');
       return;
     }
 
-    if (!isValidImageUrl(photoUrl)) {
-      setError('Please provide a valid image URL (must start with http/https and not be a non-image file type).');
+    if (!photoSource.trim()) {
+      setError('請選擇一張照片，或在下方的進階選項貼上圖片網址。');
+      return;
+    }
+
+    if (!isValidPhotoSource(photoSource)) {
+      setError('照片網址看起來不完整，請重新選擇照片或檢查網址。');
       return;
     }
 
     setIsSubmitting(true);
     try {
       await onSubmit({
-        lat: initialLat as number,
-        lng: initialLng as number,
-        title: title.trim(),
-        photo_url: photoUrl,
+        lat: location.lat,
+        lng: location.lng,
+        title: finalTitle,
+        photo_url: photoSource,
         best_time: bestTime || undefined,
         composition_tips: compositionTips || undefined,
       });
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { error?: string } } };
-      setError(error.response?.data?.error || 'Failed to create spot.');
+      const submitError = err as { response?: { data?: { error?: string } } };
+      setError(submitError.response?.data?.error || '建立失敗，請再試一次。');
       setIsSubmitting(false);
     }
   };
 
+  const previewSrc = localPreview || photoSource;
+  const busy = isSubmitting || isUploading;
+
   return (
     <div className="p-6 h-full flex flex-col bg-white">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800">Add New Spot</h2>
+      <h2 className="text-2xl font-bold mb-6 text-gray-800">新增拍攝地點</h2>
 
       {error && (
-        <div className="bg-red-50 text-red-500 p-3 rounded mb-4 text-sm">
+        <div className="bg-red-50 text-red-500 p-3 rounded mb-4 text-sm" role="alert">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex-1 flex flex-col gap-4 overflow-y-auto">
+      <form onSubmit={handleSubmit} className="flex-1 flex flex-col gap-5 overflow-y-auto">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Location (Coordinates)
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              readOnly
-              value={initialLat !== undefined ? initialLat.toFixed(6) : ''}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-gray-500 text-sm"
-              placeholder="Latitude"
-            />
-            <input
-              type="text"
-              readOnly
-              value={initialLng !== undefined ? initialLng.toFixed(6) : ''}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-gray-500 text-sm"
-              placeholder="Longitude"
-            />
-          </div>
-          {initialLat === undefined || initialLng === undefined ? (
-            <p className="text-sm text-red-500 mt-2 font-medium">Please click on the map to select a location.</p>
+          <span className="block text-sm font-medium text-gray-700 mb-2">
+            照片是在哪裡拍的？在地圖上點一下（圖釘可以拖動微調）
+          </span>
+          <LocationPicker value={location} onChange={setLocation} />
+          <p className={`text-sm mt-2 ${location ? 'text-gray-500' : 'text-gray-700 font-medium'}`}>
+            {location
+              ? `位置已選好：${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
+              : '還沒選位置——在地圖上點一下就好，不用打任何數字。'}
+          </p>
+        </div>
+
+        <div>
+          <span className="block text-sm font-medium text-gray-700 mb-2">照片</span>
+          <input
+            ref={fileInputRef}
+            id="spotPhotoFile"
+            data-testid="spot-photo-file"
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              void handlePhotoFile(e.target.files?.[0]);
+            }}
+          />
+          {!photoSource && !localPreview ? (
+            <label
+              htmlFor="spotPhotoFile"
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-gray-300 px-4 py-6 text-gray-700 hover:border-blue-500 hover:text-blue-600"
+            >
+              <span aria-hidden="true" className="text-xl">📷</span>
+              <span>{isUploading ? '上傳中…' : '從相機 / 相簿選擇照片'}</span>
+            </label>
           ) : (
-            <p className="text-xs text-gray-500 mt-1">Click on the map to change location.</p>
+            <div className="flex items-start gap-3">
+              {previewSrc && (
+                <img
+                  data-testid="spot-photo-preview"
+                  src={previewSrc}
+                  alt="選好的照片預覽"
+                  className="h-24 w-24 rounded-md object-cover border border-gray-200"
+                />
+              )}
+              <div className="flex flex-col gap-2">
+                <span className="text-sm text-gray-600">
+                  {isUploading ? '上傳中…' : fileName || '照片已選好'}
+                </span>
+                <div className="flex gap-2">
+                  <label
+                    htmlFor="spotPhotoFile"
+                    className="cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    換一張
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    移除
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm text-gray-500">
+              進階：貼上圖片網址
+            </summary>
+            <input
+              id="photoUrl"
+              type="url"
+              value={photoSource.startsWith('/uploads/') ? '' : photoSource}
+              onChange={(e) => {
+                setPhotoSource(e.target.value);
+                setFileName('');
+                if (localPreview) {
+                  URL.revokeObjectURL(localPreview);
+                  setLocalPreview('');
+                }
+              }}
+              className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
+              placeholder="https://example.com/photo.jpg"
+            />
+          </details>
         </div>
 
         <div>
           <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">
-            Title *
+            名稱（沒填會自動用照片檔名）
           </label>
           <input
             id="title"
             type="text"
-            required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
-            placeholder="E.g., Taipei 101 Sunset"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="photoUrl" className="block text-sm font-medium text-gray-700 mb-1">
-            Photo URL *
-          </label>
-          <input
-            id="photoUrl"
-            type="url"
-            required
-            value={photoUrl}
-            onChange={(e) => setPhotoUrl(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
-            placeholder="https://example.com/photo.jpg"
+            placeholder="例：台北 101 日落"
           />
         </div>
 
         <div>
           <label htmlFor="bestTime" className="block text-sm font-medium text-gray-700 mb-1">
-            Best Time to Visit
+            最佳拍攝時間（可以不填）
           </label>
           <input
             id="bestTime"
@@ -143,21 +311,21 @@ export default function CreateSpotForm({
             value={bestTime}
             onChange={(e) => setBestTime(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
-            placeholder="E.g., Golden hour, early morning"
+            placeholder="例：黃金時刻、清晨"
           />
         </div>
 
         <div>
           <label htmlFor="compositionTips" className="block text-sm font-medium text-gray-700 mb-1">
-            Composition Tips
+            拍攝小技巧（可以不填）
           </label>
           <textarea
             id="compositionTips"
-            rows={4}
+            rows={3}
             value={compositionTips}
             onChange={(e) => setCompositionTips(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
-            placeholder="E.g., Use the leading lines of the road..."
+            placeholder="例：把地平線放在下三分之一…"
           />
         </div>
 
@@ -165,17 +333,17 @@ export default function CreateSpotForm({
           <button
             type="button"
             onClick={onCancel}
-            disabled={isSubmitting}
+            disabled={busy}
             className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
-            Cancel
+            取消
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || initialLat === undefined || initialLng === undefined}
+            disabled={busy || !location || !photoSource}
             className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 flex justify-center items-center"
           >
-            {isSubmitting ? 'Saving...' : 'Save Spot'}
+            {isSubmitting ? '儲存中…' : isUploading ? '上傳中…' : '儲存這個地點'}
           </button>
         </div>
       </form>
