@@ -163,7 +163,7 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">Photo spot</p>
-                <h2 className="mt-1 break-words font-display text-[26px] font-semibold leading-snug text-cream">
+                <h2 className="mt-1 break-words font-display text-[22px] font-semibold leading-tight text-cream">
                   {spot.title}
                 </h2>
               </div>
@@ -176,7 +176,7 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
               </button>
             </div>
 
-            <dl className="mt-4 grid gap-3 text-sm">
+            <dl className="mt-3 grid gap-2.5 text-sm">
               {spot.user?.username && (
                 <div className="flex items-center gap-3">
                   <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-[#b07f2e] text-sm font-bold text-ink-deep">
@@ -189,27 +189,27 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
                 </div>
               )}
               {spot.best_time && (
-                <div className="flex items-baseline justify-between gap-4 border-t border-white/10 pt-3">
+                <div className="flex items-baseline justify-between gap-4 border-t border-white/10 pt-2">
                   <dt className="shrink-0 text-xs font-bold uppercase tracking-[0.14em] text-taupe">Best time</dt>
                   <dd className="text-right text-cream/90">{spot.best_time}</dd>
                 </div>
               )}
               {spot.composition_tips && (
-                <div className="border-t border-white/10 pt-3">
+                <div className="border-t border-white/10 pt-2">
                   <dt className="text-xs font-bold uppercase tracking-[0.14em] text-taupe">Composition tips</dt>
                   <dd className="mt-1 whitespace-pre-wrap text-cream/85">{spot.composition_tips}</dd>
                 </div>
               )}
             </dl>
 
-            <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
               <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-taupe">Photo location</h3>
               <p className="mt-1 font-mono text-sm text-cream/85">{spot.lat.toFixed(6)}, {spot.lng.toFixed(6)}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => { onShowOnMap?.(spot); dialogRef.current?.close(); }}
-                  className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-ink-deep hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
+                  className="rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-bold text-ink-deep hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
                 >
                   Show on map
                 </button>
@@ -217,7 +217,7 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
                   href={`https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-full border border-white/15 bg-transparent px-4 py-2 text-sm font-semibold text-cream hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
+                  className="rounded-full border border-white/15 bg-transparent px-3.5 py-1.5 text-[13px] font-semibold text-cream hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
                 >
                   Open in Google Maps ↗
                 </a>
