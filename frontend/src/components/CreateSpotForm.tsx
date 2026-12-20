@@ -9,6 +9,8 @@ interface CreateSpotFormProps {
   initialLng?: number;
   onSubmit: (data: CreateSpotPayload) => Promise<void>;
   onCancel: () => void;
+  /** When the page background map handles picking, show only the location status row. */
+  hideLocationPicker?: boolean;
 }
 
 const MAX_PHOTO_DIMENSION = 1600;
@@ -74,6 +76,7 @@ export default function CreateSpotForm({
   initialLng,
   onSubmit,
   onCancel,
+  hideLocationPicker = false,
 }: CreateSpotFormProps) {
   const [location, setLocation] = useState<PickedLocation | null>(
     initialLat !== undefined && initialLng !== undefined
@@ -190,8 +193,9 @@ export default function CreateSpotForm({
   const busy = isSubmitting || isUploading;
 
   return (
-    <div className="p-6 h-full flex flex-col bg-ink text-cream">
-      <h2 className="font-display text-[28px] font-semibold mb-6 text-cream">新增拍攝地點</h2>
+    <div className="pointer-events-auto flex max-h-[62dvh] w-full flex-col overflow-hidden rounded-[18px] border border-white/10 bg-black/65 p-5 text-cream shadow-2xl backdrop-blur-xl md:max-h-full md:w-[380px]">
+      <p className="text-xs font-bold uppercase tracking-[0.22em] text-brand">Add photo spot</p>
+      <h2 className="font-display text-[26px] font-semibold mt-1 mb-5 text-cream">新增拍攝地點</h2>
 
       {error && (
         <div className="bg-red-500/10 border border-red-400/30 text-red-200 p-3 rounded-xl mb-4 text-sm" role="alert">
@@ -199,17 +203,30 @@ export default function CreateSpotForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex-1 flex flex-col gap-5 overflow-y-auto">
+      <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col gap-5 overflow-y-auto">
         <div>
           <span className="block text-xs font-bold uppercase tracking-[0.12em] text-taupe mb-2">
             照片是在哪裡拍的？在地圖上點一下（圖釘可以拖動微調）
           </span>
-          <LocationPicker value={location} onChange={setLocation} />
-          <p className={`text-sm mt-2 ${location ? 'text-taupe' : 'text-cream font-medium'}`}>
-            {location
-              ? `位置已選好：${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
-              : '還沒選位置——在地圖上點一下就好，不用打任何數字。'}
-          </p>
+          {hideLocationPicker ? (
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <p className="font-mono text-sm text-cream">
+                {location ? `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}` : '點地圖選位置'}
+              </p>
+              <p className="mt-1 text-sm text-taupe">
+                {location ? '位置已選好，圖釘可以拖動微調。' : '還沒選位置——在地圖上點一下就好，不用打任何數字。'}
+              </p>
+            </div>
+          ) : (
+            <>
+              <LocationPicker value={location} onChange={setLocation} />
+              <p className={`text-sm mt-2 ${location ? 'text-taupe' : 'text-cream font-medium'}`}>
+                {location
+                  ? `位置已選好：${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
+                  : '還沒選位置——在地圖上點一下就好，不用打任何數字。'}
+              </p>
+            </>
+          )}
         </div>
 
         <div>

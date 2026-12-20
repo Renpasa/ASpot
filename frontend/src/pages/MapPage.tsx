@@ -7,6 +7,7 @@ import { copyTextToClipboard } from '../utils/clipboard';
 import Header from '../components/Header';
 import AuthModal from '../components/AuthModal';
 import CreateSpotForm from '../components/CreateSpotForm';
+import LocationPicker from '../components/LocationPicker';
 import MarkersWithClustering from '../components/MarkersWithClustering';
 import type { PhotoSpot, CreateSpotPayload } from '../types';
 import { fetchSpots, createSpot } from '../api/client';
@@ -317,8 +318,8 @@ export default function MapPage() {
         isCreatingMode={isCreatingMode}
       />
 
-      <div className={`flex flex-1 min-h-0 ${isMapVisible ? 'flex-col-reverse md:flex-row' : ''}`}>
-        <main className={`min-h-0 bg-ink overflow-y-auto ${isMapVisible ? 'w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px]' : 'w-full flex-1'}`}>
+      <div className={`relative flex flex-1 min-h-0 ${isMapVisible ? 'flex-col-reverse md:flex-row' : ''}`}>
+        <main className={isCreatingMode && user ? 'pointer-events-none absolute inset-0 z-20 flex items-end justify-center p-3 md:items-center md:justify-end md:p-6' : `min-h-0 bg-ink overflow-y-auto ${isMapVisible ? 'w-full h-1/2 md:h-auto md:w-1/3 md:min-w-[300px]' : 'w-full flex-1'}`}>
           {!isCreatingMode && (
             <div className="flex justify-end bg-ink px-4 pt-4">
               <button
@@ -337,6 +338,7 @@ export default function MapPage() {
               initialLng={newSpotLocation?.lng}
               onSubmit={handleCreateSpotSubmit}
               onCancel={toggleCreatingMode}
+              hideLocationPicker={isMapVisible}
             />
           ) : (
             <>
@@ -356,7 +358,7 @@ export default function MapPage() {
           )}
         </main>
         {isMapVisible && (
-        <div className="w-full h-1/2 min-w-0 md:h-auto md:w-2/3 md:flex-1 relative">
+        <div className={isCreatingMode ? 'absolute inset-0 z-0' : 'w-full h-1/2 min-w-0 md:h-auto md:w-2/3 md:flex-1 relative'}>
           {isCreatingMode && hasGoogleMapKey && (
             <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10 bg-blue-600 text-white px-6 py-3 rounded-full shadow-lg font-medium pointer-events-none transition-all text-center">
               {newSpotLocation 
@@ -400,6 +402,11 @@ export default function MapPage() {
             </Map>
           </APIProvider>
           ) : (
+            isCreatingMode ? (
+              <div className="absolute inset-0">
+                <LocationPicker flush value={newSpotLocation} onChange={setNewSpotLocation} />
+              </div>
+            ) : (
             <div className="flex h-full w-full flex-col bg-ink">
               <iframe
                 title="Map showing where the selected photo was taken"
@@ -415,6 +422,7 @@ export default function MapPage() {
                     : 'Select a photo to see where it was taken.'}
               </p>
             </div>
+            )
           )}
         </div>
         )}

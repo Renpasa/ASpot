@@ -10,6 +10,8 @@ export interface PickedLocation {
 interface LocationPickerProps {
   value: PickedLocation | null;
   onChange: (location: PickedLocation) => void;
+  /** Full-bleed mode: fill the parent instead of the fixed-height framed picker. */
+  flush?: boolean;
 }
 
 // Taipei 101 area; only used until the user taps the map.
@@ -29,7 +31,7 @@ const pinIcon = L.divIcon({
  * without a Google Maps API key (the interactive Google map in MapPage
  * only exists when VITE_GOOGLE_MAPS_API_KEY is configured).
  */
-export default function LocationPicker({ value, onChange }: LocationPickerProps) {
+export default function LocationPicker({ value, onChange, flush = false }: LocationPickerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
@@ -105,14 +107,14 @@ export default function LocationPicker({ value, onChange }: LocationPickerProps)
   }, [value]);
 
   return (
-    <div>
+    <div className={flush ? 'h-full' : undefined}>
       <style>{'.aspot-location-pin{background:transparent;border:none}'}</style>
       <div
         ref={containerRef}
         data-testid="location-picker"
         role="application"
         aria-label="在地圖上點一下選擇照片拍攝位置"
-        className="h-56 w-full rounded-xl border border-white/10"
+        className={flush ? 'h-full w-full' : 'h-56 w-full rounded-xl border border-white/10'}
       />
     </div>
   );
