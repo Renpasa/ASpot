@@ -103,9 +103,9 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
       onClose={onClose}
       className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-0 text-white backdrop:bg-black"
     >
-      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-black lg:flex-row">
+      <div className="relative h-dvh w-full overflow-hidden bg-black">
         <h2 id="spot-detail-title" className="sr-only">{spot.title}</h2>
-        <div className="relative min-h-0 flex-1">
+        <div className="absolute inset-0">
         <button
           type="button"
           onClick={handlePhotoAreaClick}
@@ -118,7 +118,7 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
             ref={imageRef}
             src={imageUrl}
             alt=""
-            className="pointer-events-none block h-full w-full object-contain"
+            className="pointer-events-none block h-full w-full object-cover"
             onError={(e) => {
               const image = e.currentTarget;
               if (image.dataset.fallbackAttempted === 'true') return;
@@ -129,14 +129,14 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
         </button>
 
         {!chromeHidden && (previousSpot || nextSpot) && (
-          <>
+          <div className="absolute bottom-4 left-4 z-10 flex gap-2 sm:bottom-6 sm:left-6">
             <button
               type="button"
               onClick={() => navigateTo(previousSpot)}
               disabled={!previousSpot}
               aria-label={previousSpot ? `Previous photo: ${previousSpot.title}` : 'Previous photo'}
               data-testid="spot-detail-prev"
-              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/55 px-3 py-2 text-sm font-semibold text-white backdrop-blur hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-40"
+              className="rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/80 disabled:opacity-40"
             >
               ← Prev
             </button>
@@ -146,11 +146,11 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
               disabled={!nextSpot}
               aria-label={nextSpot ? `Next photo: ${nextSpot.title}` : 'Next photo'}
               data-testid="spot-detail-next"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/55 px-3 py-2 text-sm font-semibold text-white backdrop-blur hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-40"
+              className="rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/80 disabled:opacity-40"
             >
               Next →
             </button>
-          </>
+          </div>
         )}
         </div>
 
@@ -158,19 +158,19 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
           <section
             aria-label="Photo details"
             data-testid="spot-detail-rail"
-            className="absolute inset-x-3 top-3 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#11161f]/90 p-5 text-[#e8edf7] shadow-2xl backdrop-blur-xl lg:relative lg:inset-x-auto lg:top-auto lg:h-full lg:max-h-none lg:w-[380px] lg:shrink-0 lg:rounded-none lg:border-y-0 lg:border-l lg:border-white/10 lg:bg-[#11161f] lg:shadow-none"
+            className="absolute right-3 top-3 w-[min(380px,calc(100%-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-[20px] border border-white/10 bg-black/65 p-5 text-cream shadow-2xl backdrop-blur-xl sm:right-6 sm:top-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-moon">Photo spot</p>
-                <h2 className="mt-1 break-words font-display text-[26px] font-semibold leading-snug text-[#e8edf7]">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">Photo spot</p>
+                <h2 className="mt-1 break-words font-display text-[26px] font-semibold leading-snug text-cream">
                   {spot.title}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => dialogRef.current?.close()}
-                className="shrink-0 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-[#e8edf7] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moon/70"
+                className="shrink-0 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-cream hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
               >
                 Back to photos
               </button>
@@ -179,56 +179,37 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
             <dl className="mt-4 grid gap-3 text-sm">
               {spot.user?.username && (
                 <div className="flex items-center gap-3">
-                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#3b6fd9] to-moon text-sm font-bold text-white">
+                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-[#b07f2e] text-sm font-bold text-ink-deep">
                     {spot.user.username.charAt(0).toUpperCase()}
                   </span>
                   <div className="min-w-0">
-                    <dt className="text-xs font-bold uppercase tracking-[0.14em] text-[#93a1b8]">Photographer</dt>
-                    <dd className="truncate font-semibold text-[#e8edf7]">{spot.user.username}</dd>
+                    <dt className="text-xs font-bold uppercase tracking-[0.14em] text-taupe">Photographer</dt>
+                    <dd className="truncate font-semibold text-cream">{spot.user.username}</dd>
                   </div>
                 </div>
               )}
               {spot.best_time && (
                 <div className="flex items-baseline justify-between gap-4 border-t border-white/10 pt-3">
-                  <dt className="shrink-0 text-xs font-bold uppercase tracking-[0.14em] text-[#93a1b8]">Best time</dt>
-                  <dd className="text-right text-[#e8edf7]/90">{spot.best_time}</dd>
+                  <dt className="shrink-0 text-xs font-bold uppercase tracking-[0.14em] text-taupe">Best time</dt>
+                  <dd className="text-right text-cream/90">{spot.best_time}</dd>
                 </div>
               )}
               {spot.composition_tips && (
                 <div className="border-t border-white/10 pt-3">
-                  <dt className="text-xs font-bold uppercase tracking-[0.14em] text-[#93a1b8]">Composition tips</dt>
-                  <dd className="mt-1 whitespace-pre-wrap text-[#e8edf7]/85">{spot.composition_tips}</dd>
+                  <dt className="text-xs font-bold uppercase tracking-[0.14em] text-taupe">Composition tips</dt>
+                  <dd className="mt-1 whitespace-pre-wrap text-cream/85">{spot.composition_tips}</dd>
                 </div>
               )}
             </dl>
 
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => navigateTo(previousSpot)}
-                disabled={!previousSpot}
-                className="flex-1 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-[#e8edf7] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moon/70 disabled:opacity-40"
-              >
-                ← Previous photo
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateTo(nextSpot)}
-                disabled={!nextSpot}
-                className="flex-1 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-[#e8edf7] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moon/70 disabled:opacity-40"
-              >
-                Next photo →
-              </button>
-            </div>
-
             <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[#93a1b8]">Photo location</h3>
-              <p className="mt-1 font-mono text-sm text-[#e8edf7]/85">{spot.lat.toFixed(6)}, {spot.lng.toFixed(6)}</p>
+              <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-taupe">Photo location</h3>
+              <p className="mt-1 font-mono text-sm text-cream/85">{spot.lat.toFixed(6)}, {spot.lng.toFixed(6)}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => { onShowOnMap?.(spot); dialogRef.current?.close(); }}
-                  className="rounded-full bg-moon px-4 py-2 text-sm font-bold text-[#0b1220] hover:bg-[#9fd4ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moon/70"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-ink-deep hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
                 >
                   Show on map
                 </button>
@@ -236,7 +217,7 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
                   href={`https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-full border border-white/15 bg-transparent px-4 py-2 text-sm font-semibold text-[#e8edf7] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moon/70"
+                  className="rounded-full border border-white/15 bg-transparent px-4 py-2 text-sm font-semibold text-cream hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
                 >
                   Open in Google Maps ↗
                 </a>
