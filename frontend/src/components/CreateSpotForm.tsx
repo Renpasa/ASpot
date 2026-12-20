@@ -11,6 +11,8 @@ interface CreateSpotFormProps {
   onCancel: () => void;
   /** When the page background map handles picking, show only the location status row. */
   hideLocationPicker?: boolean;
+  /** Mirror an externally chosen location (search/locate) back to the page map. */
+  onLocationPick?: (location: PickedLocation) => void;
 }
 
 const MAX_PHOTO_DIMENSION = 1600;
@@ -77,6 +79,7 @@ export default function CreateSpotForm({
   onSubmit,
   onCancel,
   hideLocationPicker = false,
+  onLocationPick,
 }: CreateSpotFormProps) {
   const [location, setLocation] = useState<PickedLocation | null>(
     initialLat !== undefined && initialLng !== undefined
@@ -93,6 +96,12 @@ export default function CreateSpotForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [placeResults, setPlaceResults] = useState<Array<{ lat: number; lng: number; label: string }>>([]);
+  const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [placeHint, setPlaceHint] = useState('');
+
 
   // A click on the main Google map (MapPage) can also seed the location.
   useEffect(() => {
@@ -143,6 +152,58 @@ export default function CreateSpotForm({
     setPhotoSource('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
+    }
+  };
+
+  const pickLocation = (loc: PickedLocation) => {
+    setLocation(loc);
+    onLocationPick?.(loc);
+  };
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) {
+      setPlaceHint('此瀏覽器不支援定位，請改用點地圖或搜尋景點。');
+      return;
+    }
+    setIsLocating(true);
+    setPlaceHint('定位中…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        pickLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setIsLocating(false);
+        setPlaceHint('已用你的位置，圖釘可以拖動微調。');
+      },
+      () => {
+        setIsLocating(false);
+        setPlaceHint('無法取得你的定位（權限或訊號問題），請改用點地圖或搜尋景點。');
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
+
+  const handlePlaceSearch = async () => {
+    const q = placeQuery.trim();
+    if (!q) {
+      return;
+    }
+    setIsSearchingPlaces(true);
+    setPlaceHint('');
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW&q=${encodeURIComponent(q)}`,
+      );
+      const data = (await res.json()) as Array<{ lat: string; lon: string; display_name: string }>;
+      if (!Array.isArray(data) || data.length === 0) {
+        setPlaceResults([]);
+        setPlaceHint('找不到這個地點，試試其他關鍵字（例如城市名或景點名）。');
+      } else {
+        setPlaceResults(data.map((d) => ({ lat: Number(d.lat), lng: Number(d.lon), label: d.display_name })));
+      }
+    } catch {
+      setPlaceResults([]);
+      setPlaceHint('搜尋暫時失敗，請再試一次或直接點地圖。');
+    } finally {
+      setIsSearchingPlaces(false);
     }
   };
 
@@ -208,6 +269,59 @@ export default function CreateSpotForm({
           <span className="block text-xs font-bold uppercase tracking-[0.12em] text-taupe mb-2">
             照片是在哪裡拍的？在地圖上點一下（圖釘可以拖動微調）
           </span>
+          <div className="flex gap-2">
+            <input
+              id="placeSearch"
+              type="text"
+              value={placeQuery}
+              onChange={(e) => setPlaceQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handlePlaceSearch();
+                }
+              }}
+              className="min-w-0 flex-1 px-4 py-2.5 bg-ink-soft border border-white/10 rounded-xl text-cream placeholder:text-taupe/60 focus:outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/25"
+              placeholder="搜尋景點或城市，例如：日月潭"
+            />
+            <button
+              type="button"
+              onClick={() => void handlePlaceSearch()}
+              disabled={isSearchingPlaces || !placeQuery.trim()}
+              className="shrink-0 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-cream/85 hover:bg-white/5 disabled:opacity-50"
+            >
+              {isSearchingPlaces ? '搜尋中…' : '搜尋'}
+            </button>
+          </div>
+          {placeResults.length > 0 && (
+            <ul className="mt-2 overflow-hidden rounded-xl border border-white/10">
+              {placeResults.map((r) => (
+                <li key={`${r.lat},${r.lng}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pickLocation({ lat: r.lat, lng: r.lng });
+                      setPlaceResults([]);
+                      setPlaceHint('已選好搜尋的景點，圖釘可拖動微調。');
+                    }}
+                    className="w-full truncate border-b border-white/5 bg-white/[0.03] px-3 py-2.5 text-left text-sm text-cream/90 last:border-b-0 hover:bg-white/10"
+                    title={r.label}
+                  >
+                    {r.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            onClick={handleLocateMe}
+            disabled={isLocating}
+            className="mt-2 w-full rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-cream/85 hover:bg-white/5 disabled:opacity-50"
+          >
+            {isLocating ? '定位中…' : '📍 用我的位置選地點'}
+          </button>
+          {placeHint && <p className="mt-2 text-sm text-taupe">{placeHint}</p>}
           {hideLocationPicker ? (
             <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
               <p className="font-mono text-sm text-cream">
@@ -219,7 +333,7 @@ export default function CreateSpotForm({
             </div>
           ) : (
             <>
-              <LocationPicker value={location} onChange={setLocation} />
+              <LocationPicker value={location} onChange={pickLocation} />
               <p className={`text-sm mt-2 ${location ? 'text-taupe' : 'text-cream font-medium'}`}>
                 {location
                   ? `位置已選好：${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`

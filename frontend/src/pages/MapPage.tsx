@@ -339,6 +339,7 @@ export default function MapPage() {
               onSubmit={handleCreateSpotSubmit}
               onCancel={toggleCreatingMode}
               hideLocationPicker={isMapVisible}
+              onLocationPick={(loc) => setNewSpotLocation(loc)}
             />
           ) : (
             <>

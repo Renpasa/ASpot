@@ -100,6 +100,7 @@ export default function LocationPicker({ value, onChange, flush = false }: Locat
     if (markerRef.current) {
       if (!markerRef.current.getLatLng().equals(latlng)) {
         markerRef.current.setLatLng(latlng);
+        map.panTo(latlng);
       }
     } else {
       map.setView(latlng, map.getZoom());
