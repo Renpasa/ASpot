@@ -158,7 +158,7 @@ export default function SpotDetailDialog({ spot, spots = [], onClose, onRequestA
           <section
             aria-label="Photo details"
             data-testid="spot-detail-rail"
-            className="absolute right-3 top-3 w-[min(380px,calc(100%-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-[20px] border border-white/10 bg-black/65 p-5 text-cream shadow-2xl backdrop-blur-xl sm:right-6 sm:top-6"
+            className="absolute right-3 top-3 w-[min(320px,calc(100%-1.5rem))] max-h-[55dvh] overflow-y-auto rounded-[18px] border border-white/10 bg-black/65 p-4 text-cream shadow-2xl backdrop-blur-xl sm:right-6 sm:top-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
