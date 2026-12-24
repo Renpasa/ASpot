@@ -32,7 +32,7 @@ Browser --------Google Maps JS API-----> Google Maps (key: VITE_GOOGLE_MAPS_API_
 1. `MapPage` calls `fetchSpots()` (`GET /api/spots`, public). The backend optionally filters by bounding-box query params `ne_lat`, `sw_lat`, `ne_lng`, `sw_lng`; the frontend currently sends no bounds (README API table).
 2. Selecting a spot (card, marker, or `?spot=<id>` deep link) sets `selectedSpot`, pans/zooms the map to it, and highlights its card and marker.
 3. Add Spot: a guest is routed to the auth modal first (`pendingAction`); a signed-in user clicks the map to place a point, fills the form, and `createSpot()` posts to `POST /api/spots`.
-4. Spot photos are external URLs rendered as `<img>` in the browser. The server stores and validates the URL string; it does not download the image.
+4. A spot photo is an uploaded file under `MEDIA_ROOT` or an external URL. External URLs rendered as `<img>` in the browser. The server stores and validates the URL string; it does not download the image.
 
 ## Where state lives
 
@@ -46,7 +46,7 @@ Browser --------Google Maps JS API-----> Google Maps (key: VITE_GOOGLE_MAPS_API_
 ## Tests and CI
 
 - Backend: Jest + Supertest in `backend/src/__tests__/`; Prisma is mocked, tests never touch a real database (`backend/jest.config.js`, `backend/jest.setup.js`).
-- Frontend: no test runner today; checks are ESLint and the Vite build (`frontend/package.json`).
+- Frontend: `pnpm test:discovery` covers the feed order and nearby logic; no component tests today; checks are ESLint and the Vite build (`frontend/package.json`).
 - CI (`.github/workflows/main.yml`, PRs to `main` only): backend install + Prisma generate + test + build; frontend install + lint + build.
 
 ## Historical evidence (frozen, read only when needed)

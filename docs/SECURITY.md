@@ -12,7 +12,8 @@
 - Only the owner may update or delete a spot; other users get 403 (`backend/src/controllers/spot.controller.ts`).
 - Spot reads are public by design: `GET /api/spots` and `GET /api/spots/:id` need no token, and include the owner's username only (`backend/src/controllers/spot.controller.ts`).
 - The frontend stores the token and user in `localStorage` and clears both on any 401/403 (`frontend/src/api/client.ts`; `frontend/src/context/AuthContext.tsx`). Treat any script running on the page as able to read them.
-- CORS is wide open (`app.use(cors())` with no origin restriction) (`backend/src/app.ts`). No rate limiter or security-header middleware exists in the backend code today (`backend/src/app.ts`).
+- CORS is wide open (`app.use(cors())` with no origin restriction) (`backend/src/app.ts`). No security-header middleware exists (`backend/src/app.ts`).
+- **Before the site is public:** uploads, registration and login have no rate limit, and there is no storage limit per account, so one account can fill the disk. Only likes and comments are limited, in the memory of one process (`backend/src/utils/rate-limit.util.ts`).
 
 ## Map API keys
 

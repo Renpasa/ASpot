@@ -19,7 +19,7 @@
 
 ## What we will NOT do
 
-- No file upload: a spot stores an external image URL, not an uploaded file (`backend/prisma/schema.prisma`; `docs/decisions/0003-photo-url-not-upload.md`).
+- No video, albums or file types other than JPEG, PNG and WebP: a spot has one photo, uploaded or linked (`docs/decisions/0007-photo-upload.md`).
 - No geocoding or long-click reverse-geocode feature: it was judged out of scope and re-nominated candidates were rejected (`docs/restoration/v1/DESIGN_DISCOVERY.md`; `docs/restoration/v1/CARE_LOOP_LEDGER.md` R1).
 - No new stack: the approved stack stays React + Vite, Tailwind, Axios, Google Maps, Node + Express, PostgreSQL (`docs/restoration/v1/DESIGN_DISCOVERY.md` §6).
 - Owners edit and delete their own spots in the UI; nobody else can (PR #47).
