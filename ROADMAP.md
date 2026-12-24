@@ -12,6 +12,7 @@ The only open issue in this repo is #12, the finished restoration tracker.
 - [ ] Mobile header overflow — a draft fixes the logged-in header clipping Logout at 390px. Open issue: #12. PR: #42. Next: Human merge decision.
 - [ ] Broken-photo card fallback — a draft keeps cards intact when external photos fail; its final review verdict is still pending. Open issue: none. PR: #45. Next: finish review, then Human merge decision.
 - [ ] Stale test-coverage PR — the PR is open on a non-`main` base and has conflicted since March; its test work looks superseded by the merged backend test PR. Open issue: none. PR: #11. Next: Human closes or replaces it.
+- [ ] Documents and clean-up — a small document set, fewer comments and safer types; no behaviour change. Open issue: none. PR: #52. Next: Human merges.
 - [ ] Maintenance watch — no code change happens without a Human trigger; carried watch items (bounding-box wiring, frontend tests, dependency watch) wait in the frozen ledger. Open issue: none. PR: none. Next: wait for a Human trigger.
 
 ## Done
