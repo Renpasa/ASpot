@@ -1,0 +1,22 @@
+{
+  "modules": {
+    "auth": ["backend/src/modules/auth/*"],
+    "spots": ["backend/src/modules/spots/*"],
+    "shared": ["backend/src/shared/*"],
+    "app": ["backend/src/*"]
+  },
+  "may_use": {
+    "app": ["auth", "spots", "shared"],
+    "spots": ["auth", "shared"],
+    "auth": ["shared"]
+  },
+  "public": {
+    "auth": ["backend/src/modules/auth/index.ts"],
+    "spots": ["backend/src/modules/spots/index.ts"]
+  },
+  "pure": {
+    "files": ["*.rules.ts", "*/image-url.ts"],
+    "never": ["express", "@prisma/client", "backend/src/shared"]
+  },
+  "max_lines": 400
+}
