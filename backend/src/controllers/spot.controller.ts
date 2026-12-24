@@ -75,7 +75,6 @@ export const createSpot = async (req: AuthRequest, res: Response) => {
 
     const { place_id, lat, lng, title, photo_url, best_time, composition_tips } = req.body;
 
-    // Check presence first. Empty string or undefined will fail this.
     if (lat === undefined || lng === undefined || !title || photo_url === undefined) {
       return res.status(400).json({ error: 'lat, lng, title, and photo_url are required' });
     }

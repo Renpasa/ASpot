@@ -170,7 +170,10 @@ ASpot/
 │       ├── context/             # Authentication state
 │       ├── pages/               # MapPage
 │       └── types/               # Shared frontend types
-├── docs/restoration/v1/         # Design and restoration notes
+├── AGENTS.md                    # Coding-agent entry point and document map
+├── ROADMAP.md                   # Current work index
+├── docs/                        # PRODUCT / ARCHITECTURE / DESIGN / SECURITY, decisions/, archive/
+│   └── restoration/v1/          # Frozen design and restoration evidence
 └── docker-compose.yml           # Local PostgreSQL service
 ```
 
@@ -198,3 +201,7 @@ The GitHub Actions workflow at `.github/workflows/main.yml` runs on pull request
 - This repository is licensed under the MIT License. See `LICENSE` for the full text.
 - The local Docker Compose credentials and example environment values are for development only.
 - Environment files are ignored by Git; do not commit real credentials or API keys.
+
+## For developers and coding agents
+
+Start at [`AGENTS.md`](AGENTS.md): it maps every question to one file — product ([`docs/PRODUCT.md`](docs/PRODUCT.md)), architecture ([`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)), UI rules ([`docs/DESIGN.md`](docs/DESIGN.md)), security ([`docs/SECURITY.md`](docs/SECURITY.md)), current work ([`ROADMAP.md`](ROADMAP.md)), and past decisions ([`docs/decisions/README.md`](docs/decisions/README.md)).

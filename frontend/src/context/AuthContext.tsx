@@ -30,7 +30,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
-    // Basic validation to clear invalid state on mount
     const storedToken = localStorage.getItem('token');
     const storedUserStr = localStorage.getItem('user');
 
