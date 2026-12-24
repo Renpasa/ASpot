@@ -1,7 +1,12 @@
 export async function copyTextToClipboard(text: string): Promise<boolean> {
-  const written = await navigator.clipboard?.writeText(text).then(() => true, () => false);
-  if (written) return true;
-
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    console.warn('Clipboard API refused the text; using the DOM fallback.');
+  }
 
   try {
     const textarea = document.createElement('textarea');

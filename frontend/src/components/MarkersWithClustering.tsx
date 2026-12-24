@@ -77,11 +77,11 @@ export default function MarkersWithClustering({
             content: pinElement.element,
           });
 
-          marker.addListener('click', (e: { domEvent: { stopPropagation: () => void }; stop: () => void }) => {
-            if (typeof e.domEvent.stopPropagation === 'function') {
+          marker.addListener('click', (e?: { domEvent?: { stopPropagation?: () => void }; stop?: () => void }) => {
+            if (e?.domEvent?.stopPropagation) {
               e.domEvent.stopPropagation();
             } else {
-              e.stop();
+              e?.stop?.();
             }
             onSelectSpotRef.current(spot);
           });

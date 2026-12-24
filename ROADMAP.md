@@ -7,7 +7,7 @@ The only open issue in this repo is #12, the finished restoration tracker.
 ## Open
 
 - [ ] Quiet Frame C1 photo-first redesign — a draft PR proposes a full-photo feed with the map on demand; it is not merged and waits for a Human visual decision. Open issue: none. PR: #46. Next: Human accepts or rejects, then merge.
-- [ ] C2 social MVP spec — the draft is documentation-only, conflicting, and blocked until C1 is accepted. Open issue: none. PR: #47. Next: rebase onto accepted C1, then Human decides.
+- [ ] C2 social MVP — the PR text says "documentation-only", but its branch holds the code too (66 files: social and media controllers, discovery bar, tests; checked 2026-12-24); it conflicts with `main` and waits for C1. Open issue: none. PR: #47. Next: Human decides on C1 first; never merge #47 as a documents-only change.
 - [ ] Validation mirror guard — a draft adds a test that the frontend/backend image-URL rules cannot drift apart, plus the missing frontend env example line. Open issue: none. PR: #41. Next: Human merge decision.
 - [ ] Mobile header overflow — a draft fixes the logged-in header clipping Logout at 390px. Open issue: #12. PR: #42. Next: Human merge decision.
 - [ ] Broken-photo card fallback — a draft keeps cards intact when external photos fail; its final review verdict is still pending. Open issue: none. PR: #45. Next: finish review, then Human merge decision.
