@@ -6,14 +6,6 @@ interface Props {
   onClear: () => void;
 }
 
-/**
- * Dedicated view for the currently selected spot.
- *
- * Before this panel existed, selecting a spot only highlighted a ~140px card in
- * the sidebar, so composition tips and coordinates were crammed into a narrow
- * column and locations were hard to inspect. The panel keeps the full-size
- * photo, notes, and coordinates in one readable block above the list.
- */
 export default function SpotDetailPanel({ spot, onClear }: Props) {
   const fallbackUrl = `https://picsum.photos/seed/${spot.id}/1200/800`;
   const [imageSrc, setImageSrc] = useState(spot.photo_url || fallbackUrl);
@@ -21,8 +13,7 @@ export default function SpotDetailPanel({ spot, onClear }: Props) {
   const fallbackAttempted = useRef(false);
   const panelRef = useRef<HTMLElement | null>(null);
 
-  // Selection must reveal the panel: the list's own scroll-into-view used to
-  // win the race and leave the panel offscreen.
+  // Reveal the panel on selection; the list pane must not win the scroll race.
   useEffect(() => {
     panelRef.current?.scrollIntoView({ block: 'start' });
   }, [spot.id]);
