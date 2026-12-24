@@ -17,7 +17,6 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
   const { login } = useAuth();
 
-  // Reset form state when modal opens
   useEffect(() => {
     if (isOpen) {
       setIsLoginMode(true);
@@ -29,7 +28,6 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     }
   }, [isOpen]);
 
-  // Handle Escape key to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -60,9 +58,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         onClose();
       } else {
         await api.post('/auth/register', { username, email, password });
-        // Successfully registered
         try {
-          // Automatically login after register
           const loginResponse = await api.post('/auth/login', { email, password });
           login(loginResponse.data.user, loginResponse.data.token);
           onClose();

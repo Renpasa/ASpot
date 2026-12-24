@@ -50,7 +50,6 @@ export default function MapPage() {
   const [selectedSpot, setSelectedSpot] = useState<PhotoSpot | null>(null);
   const [hoveredSpotId, setHoveredSpotId] = useState<number | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  // Creation state
   const [isCreatingMode, setIsCreatingMode] = useState(false);
   const [newSpotLocation, setNewSpotLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [pendingAction, setPendingAction] = useState<'create' | null>(null);
@@ -84,8 +83,7 @@ export default function MapPage() {
   }, [user, isCreatingMode]);
 
   useEffect(() => {
-    // If the modal was closed, but the user is still not logged in,
-    // they must have dismissed it. Clear the pending intent.
+    // Closed modal + still logged out = dismissed; clear the pending intent.
     if (!isAuthModalOpen && !user && pendingAction) {
       setPendingAction(null);
     }
@@ -130,7 +128,6 @@ export default function MapPage() {
     }
   }, [loading, error, spots]);
 
-  // Browser back/forward: keep the selection in sync with the URL.
   useEffect(() => {
     const handlePopState = () => {
       const { present, id } = readSpotParam();
@@ -201,11 +198,9 @@ export default function MapPage() {
     
     setIsCreatingMode(!isCreatingMode);
     if (!isCreatingMode) {
-      // Entering creation mode
       selectSpot(null);
       setNewSpotLocation(null);
     } else {
-      // Exiting creation mode
       selectSpot(null);
       setNewSpotLocation(null);
     }
@@ -322,7 +317,6 @@ export default function MapPage() {
                 onSelectSpot={handleMarkerClick}
               />
 
-              {/* Temporary marker for creation */}
               {isCreatingMode && newSpotLocation && (
                 <AdvancedMarker
                   position={{ lat: newSpotLocation.lat, lng: newSpotLocation.lng }}

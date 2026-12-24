@@ -99,7 +99,6 @@ describe('Spot Controller', () => {
         .post('/api/spots')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          // 故意不帶 lat, lng, title, photo_url 等必填欄位
           place_id: 'place1',
         });
 
