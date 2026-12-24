@@ -5,7 +5,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // Fall through to the synchronous DOM fallback below.
+    console.warn('Clipboard API refused the text; using the DOM fallback.');
   }
 
   try {

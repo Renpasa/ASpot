@@ -1,15 +1,10 @@
-/**
- * Note: This file is deliberately duplicated in frontend/src/utils/validation.util.ts
- * and backend/src/utils/validation.util.ts to avoid introducing complex build/workspace plumbing.
- * If you update this rule, make sure to update it in both places.
- */
+/** Duplicated in frontend and backend to avoid workspace plumbing; keep both in sync. */
 
 export function isValidImageUrl(url: string): boolean {
   if (!url || typeof url !== 'string' || url.trim() === '') {
     return false;
   }
 
-  // Must start with http or https
   if (!/^https?:\/\//i.test(url)) {
     return false;
   }
@@ -41,20 +36,14 @@ export function isValidImageUrl(url: string): boolean {
     }
 
     // Reject if pathname or full url contains control characters (U+0000-U+001F, U+007F)
-    // eslint-disable-next-line no-control-regex
     if (/[\x00-\x1F\x7F]/.test(pathname) || /[\x00-\x1F\x7F]/.test(url)) {
       return false;
     }
     
     pathname = pathname.toLowerCase();
     
-    // N3: To prevent bypasses with trailing non-image extensions (like .php) or paths ending in a slash/dot
-    // while allowing known dynamic image services (Unsplash, Picsum), we normalize the path to remove trailing slashes and dots.
-    // We then extract any potential extension.
-    // If an extension exists, it MUST be a valid image extension.
-    // If NO extension exists, we allow it.
-    
-    // Remove trailing slashes and dots for extension matching
+    // Strip trailing slashes/dots (dynamic image URLs) so a hidden extension
+    // like .php cannot bypass the image-extension check. No extension = allowed.
     const normalizedPath = pathname.replace(/[/.]+$/, '');
     
     const match = normalizedPath.match(/\.([a-z0-9]+)$/i);

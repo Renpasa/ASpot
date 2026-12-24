@@ -41,7 +41,6 @@ export default function MarkersWithClustering({
     onSelectSpotRef.current = onSelectSpot;
   }, [onSelectSpot]);
 
-  // Initialize MarkerClusterer
   useEffect(() => {
     if (!map) return;
     if (!clusterer.current) {
@@ -55,18 +54,15 @@ export default function MarkersWithClustering({
     };
   }, [map]);
 
-  // Initial creation of markers and clusterer integration
   // We use functional updates to setMarkers to avoid needing markers in the dependency array
   useEffect(() => {
     if (!map || !markerLibrary || !clusterer.current) return;
 
     setMarkers(prevMarkers => {
-      // Determine which spots are new or removed
       const newMarkers: Record<number, ClusterableMarker> = { ...prevMarkers };
       const currentSpotIds = new Set(locatedSpots.map(s => s.id));
       let changed = false;
       
-      // Remove old markers
       Object.keys(newMarkers).forEach((idStr) => {
         const id = parseInt(idStr, 10);
         if (!currentSpotIds.has(id)) {
@@ -80,7 +76,6 @@ export default function MarkersWithClustering({
         if (!newMarkers[spot.id]) {
           changed = true;
           
-          // Create new marker
           const pinElement = new markerLibrary.PinElement({
             background: '#ffffff',
             borderColor: '#3b82f6',
@@ -93,12 +88,11 @@ export default function MarkersWithClustering({
             content: pinElement.element,
           });
 
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          marker.addListener('click', (e: any) => {
-            if (e && e.domEvent && typeof e.domEvent.stopPropagation === 'function') {
+          marker.addListener('click', (e?: { domEvent?: { stopPropagation?: () => void }; stop?: () => void }) => {
+            if (e?.domEvent?.stopPropagation) {
               e.domEvent.stopPropagation();
-            } else if (e && typeof e.stop === 'function') {
-              e.stop();
+            } else {
+              e?.stop?.();
             }
             onSelectSpotRef.current(spot);
           });
@@ -118,7 +112,6 @@ export default function MarkersWithClustering({
     });
   }, [locatedSpots, map, markerLibrary]);
 
-  // Update marker styles based on hover and selection state (fast path)
   useEffect(() => {
     if (!markerLibrary) return;
     
