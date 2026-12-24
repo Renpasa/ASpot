@@ -77,11 +77,10 @@ export default function MarkersWithClustering({
             content: pinElement.element,
           });
 
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          marker.addListener('click', (e: any) => {
-            if (e && e.domEvent && typeof e.domEvent.stopPropagation === 'function') {
+          marker.addListener('click', (e: { domEvent: { stopPropagation: () => void }; stop: () => void }) => {
+            if (typeof e.domEvent.stopPropagation === 'function') {
               e.domEvent.stopPropagation();
-            } else if (e && typeof e.stop === 'function') {
+            } else {
               e.stop();
             }
             onSelectSpotRef.current(spot);
