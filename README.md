@@ -115,6 +115,10 @@ pnpm dev
 
 Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
 
+### Upgrade a database from before photo upload
+
+Back it up, then run `pnpm exec prisma db push --accept-data-loss` in `backend`. Prisma warns about a unique rule on the new, empty `media_key` column; existing spots stay. Do not use `--force-reset`: it deletes all data.
+
 ## Environment Variables
 
 ### Backend (`backend/.env`)
