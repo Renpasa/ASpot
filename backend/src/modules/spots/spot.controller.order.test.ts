@@ -127,6 +127,16 @@ describe('Spot check order', () => {
       expect(prismaMock.photoSpot.create).not.toHaveBeenCalled();
     });
 
+    it('converts both coordinates before it judges the latitude', async () => {
+      const response = await request(app)
+        .post('/api/spots')
+        .set('Authorization', `Bearer ${tokenFor(1)}`)
+        .send({ lat: 91, lng: { toString: 0 }, title: 'New Spot', photo_url: 'http://example.com/1.jpg' });
+
+      expect(response.status).toBe(500);
+      expect(prismaMock.photoSpot.create).not.toHaveBeenCalled();
+    });
+
     it('checks latitude before longitude and photo_url', async () => {
       const response = await request(app)
         .post('/api/spots')

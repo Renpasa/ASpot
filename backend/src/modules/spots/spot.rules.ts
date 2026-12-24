@@ -46,16 +46,14 @@ function checkTitle(title: unknown): RuleResult<string> {
   return { ok: true, data: title.trim() };
 }
 
-function checkLatitude(lat: unknown): RuleResult<number> {
-  const parsedLat = parseFloat(lat as string);
+function checkLatitude(parsedLat: number): RuleResult<number> {
   if (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90) {
     return error('Invalid latitude');
   }
   return { ok: true, data: parsedLat };
 }
 
-function checkLongitude(lng: unknown): RuleResult<number> {
-  const parsedLng = parseFloat(lng as string);
+function checkLongitude(parsedLng: number): RuleResult<number> {
   if (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180) {
     return error('Invalid longitude');
   }
@@ -92,12 +90,16 @@ export function checkCreateSpot(body: unknown): RuleResult<SpotCreateData> {
     return checkedTitle;
   }
 
-  const checkedLat = checkLatitude(lat);
+  // Both are converted before either is judged: a value that cannot be converted throws first.
+  const parsedLat = parseFloat(lat as string);
+  const parsedLng = parseFloat(lng as string);
+
+  const checkedLat = checkLatitude(parsedLat);
   if (!checkedLat.ok) {
     return checkedLat;
   }
 
-  const checkedLng = checkLongitude(lng);
+  const checkedLng = checkLongitude(parsedLng);
   if (!checkedLng.ok) {
     return checkedLng;
   }
@@ -127,14 +129,14 @@ export function checkUpdateSpot(body: unknown): RuleResult<SpotUpdateData> {
   const updateData: SpotUpdateData = {};
   if (place_id !== undefined) updateData.place_id = place_id as string | null;
   if (lat !== undefined) {
-    const checkedLat = checkLatitude(lat);
+    const checkedLat = checkLatitude(parseFloat(lat as string));
     if (!checkedLat.ok) {
       return checkedLat;
     }
     updateData.lat = checkedLat.data;
   }
   if (lng !== undefined) {
-    const checkedLng = checkLongitude(lng);
+    const checkedLng = checkLongitude(parseFloat(lng as string));
     if (!checkedLng.ok) {
       return checkedLng;
     }
