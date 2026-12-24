@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { getSpots, getSpot, createSpot, updateSpot, deleteSpot } from '../controllers/spot.controller';
-import { authenticateToken } from '../middlewares/auth.middleware';
+import { getSpots, getSpot, createSpot, updateSpot, deleteSpot } from './spot.controller';
+import { authenticateToken } from '../auth';
 
 const router = Router();
 

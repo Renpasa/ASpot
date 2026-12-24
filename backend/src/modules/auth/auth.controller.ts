@@ -1,13 +1,8 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import prisma from '../db';
-
-if (!process.env.JWT_SECRET) {
-  throw new Error('FATAL: JWT_SECRET environment variable is not set. Refusing to start.');
-}
-
-const JWT_SECRET = process.env.JWT_SECRET;
+import { JWT_SECRET } from './jwt-secret';
+import { createUser, findUserByEmail, findUserByEmailOrUsername } from './user.repository';
 
 export const register = async (req: Request, res: Response) => {
   try {
@@ -17,11 +12,7 @@ export const register = async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Username, email, and password are required' });
     }
 
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        OR: [{ email }, { username }],
-      },
-    });
+    const existingUser = await findUserByEmailOrUsername(email, username);
 
     if (existingUser) {
       return res.status(400).json({ error: 'Username or email already exists' });
@@ -30,13 +21,7 @@ export const register = async (req: Request, res: Response) => {
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(password, salt);
 
-    const user = await prisma.user.create({
-      data: {
-        username,
-        email,
-        password_hash,
-      },
-    });
+    const user = await createUser(username, email, password_hash);
 
     res.status(201).json({ message: 'User registered successfully', userId: user.id });
   } catch (error) {
@@ -53,9 +38,7 @@ export const login = async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Email and password are required' });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await findUserByEmail(email);
 
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password' });

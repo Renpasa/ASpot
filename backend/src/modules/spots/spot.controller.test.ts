@@ -1,11 +1,11 @@
 import request from 'supertest';
-import app from '../app';
-import prisma from '../db';
+import app from '../../app';
+import prisma from '../../shared/db';
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
 
-jest.mock('../db', () => {
+jest.mock('../../shared/db', () => {
   const { mockDeep } = require('jest-mock-extended');
   return {
     __esModule: true,

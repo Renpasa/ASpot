@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
-import authRoutes from './routes/auth.routes';
-import spotRoutes from './routes/spot.routes';
+import authRoutes from './modules/auth';
+import spotRoutes from './modules/spots';
 
 const app = express();
 

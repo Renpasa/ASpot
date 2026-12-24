@@ -17,10 +17,10 @@ There is no frontend router dependency: the app is one page (`frontend/src/pages
 - `frontend/src/api/client.ts` — Axios client. Attaches the JWT from `localStorage`; on 401/403 it clears the stored token/user and dispatches `auth:unauthorized`.
 - `frontend/src/context/AuthContext.tsx` — auth state (`user`, `token`), persisted in `localStorage` keys `token` and `user`.
 - `backend/src/app.ts` — Express app: CORS, JSON body parsing, `GET /health`, mounts `/api/auth` and `/api/spots`.
-- `backend/src/routes/` — `auth.routes.ts` (register, login) and `spot.routes.ts` (public reads; writes behind `authenticateToken`).
-- `backend/src/controllers/` — `auth.controller.ts` (bcrypt hashing, JWT sign, 1-day expiry) and `spot.controller.ts` (validation, owner checks).
-- `backend/src/middlewares/auth.middleware.ts` — Bearer JWT verification; refuses to load without `JWT_SECRET`.
-- `backend/src/utils/validation.util.ts` — image-URL rule. Deliberately duplicated in `frontend/src/utils/validation.util.ts`; both copies must change together (see [decisions/0004](decisions/0004-image-url-validation-mirrored.md)).
+- `backend/src/modules/auth/` — `auth.routes.ts` (register, login), `auth.controller.ts` (bcrypt hashing, JWT sign, 1-day expiry), `user.repository.ts` (the only auth code that calls Prisma), and `auth.middleware.ts` (Bearer JWT verification). A module is used from outside only through its `index.ts`.
+- `backend/src/modules/auth/jwt-secret.ts` — the single `JWT_SECRET` check; refuses to load without it.
+- `backend/src/modules/spots/` — `spot.routes.ts` (public reads; writes behind `authenticateToken` from the auth module), `spot.controller.ts` (HTTP translation only), `spot.rules.ts` (pure request-body/query checks, no Express or Prisma), `spot.repository.ts` (the only spots code that calls Prisma), and `image-url.ts` (image-URL rule). Deliberately duplicated in `frontend/src/utils/validation.util.ts`; both copies must change together (see [decisions/0004](decisions/0004-image-url-validation-mirrored.md)).
+- `backend/src/shared/db.ts` — the shared Prisma client.
 
 ## Data flow
 
@@ -45,7 +45,7 @@ Browser --------Google Maps JS API-----> Google Maps (key: VITE_GOOGLE_MAPS_API_
 
 ## Tests and CI
 
-- Backend: Jest + Supertest in `backend/src/__tests__/`; Prisma is mocked, tests never touch a real database (`backend/jest.config.js`, `backend/jest.setup.js`).
+- Backend: Jest + Supertest in `backend/src/modules/spots/` (`spot.controller.test.ts`, `spot.controller.order.test.ts`); Prisma is mocked, tests never touch a real database (`backend/jest.config.js`, `backend/jest.setup.js`).
 - Frontend: no test runner today; checks are ESLint and the Vite build (`frontend/package.json`).
 - CI (`.github/workflows/main.yml`, PRs to `main` only): backend install + Prisma generate + test + build; frontend install + lint + build.
 

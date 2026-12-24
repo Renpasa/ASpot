@@ -1,11 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-
-if (!process.env.JWT_SECRET) {
-  throw new Error('FATAL: JWT_SECRET environment variable is not set. Refusing to start.');
-}
-
-const JWT_SECRET = process.env.JWT_SECRET;
+import { JWT_SECRET } from './jwt-secret';
 
 export interface AuthRequest extends Request {
   user?: { id: number, username: string };

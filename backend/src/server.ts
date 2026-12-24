@@ -2,13 +2,13 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import app from './app';
-import prisma from './db';
+import db from './shared/db';
 
 const PORT = process.env.PORT || 3000;
 
 const startServer = async () => {
   try {
-    await prisma.$connect();
+    await db.$connect();
     console.log('Database connected successfully.');
 
     app.listen(PORT, () => {
